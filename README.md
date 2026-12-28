@@ -2,7 +2,7 @@
 
 The common Python library for NobleCloak governed approvals: the Python counterpart of `@noblecloak/client`, against the same `/v1` module API contract.
 
-**Status:** 0.1.0, the first release. Until 1.0, a minor version may change the API.
+**Status:** 0.2.0. Until 1.0, a minor version may change the API: 0.2.0 removes `noblecloak.models.Limit` and changes the shape of `noblecloak.models.SpendingConfig`.
 
 ## Install
 

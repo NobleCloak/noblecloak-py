@@ -646,10 +646,8 @@ def test_locked_sync_catches_a_pyproject_that_drifted_from_the_lock(tmp_path: Pa
     if sync_check(tmp_path, "--locked").returncode != 0:
         assert not os.environ.get("CI"), "the uv cache is cold in CI, so the drift check cannot run"
         pytest.skip("the uv cache is cold, so an offline sync cannot resolve the baseline")
-    drifted = (
-        read("pyproject.toml").replace('  "pyyaml==6.0.3",\n', "").replace('  "types-pyyaml==6.0.12.20261103",\n', "")
-    )
-    assert drifted != read("pyproject.toml")
+    drifted, removed = re.subn(r'[ \t]*"(?:types-)?pyyaml==[^"\n]+",\n', "", read("pyproject.toml"))
+    assert removed == 2
     (tmp_path / "pyproject.toml").write_text(drifted, encoding="utf-8")
     result = sync_check(tmp_path, "--locked")
     assert result.returncode != 0

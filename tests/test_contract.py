@@ -119,7 +119,8 @@ def test_a_package_revision_that_differs_from_contract_json_turns_the_check_red(
 
 def test_a_lock_that_resolves_another_version_turns_the_check_red() -> None:
     contract, manifest, lock = load()
-    stale = lock.replace('"@noblecloak/spec@0.12.0"', '"@noblecloak/spec@0.11.0"')
+    pinned = contract["packages"]["@noblecloak/spec"]["version"]
+    stale = lock.replace(f'"@noblecloak/spec@{pinned}"', '"@noblecloak/spec@0.11.0"')
     assert stale != lock
     assert contract_violations(contract, manifest, stale, noblecloak.__contract_revision__) != []
     assert lock_version("", "@noblecloak/spec") is None

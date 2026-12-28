@@ -76,6 +76,7 @@ OPTIONS = [
     "--field-constraints",
     "--type-mappings",
     "uri=string",
+    "email=string",
     "--set-default-enum-member",
     "--capitalise-enum-members",
     "--disable-timestamp",

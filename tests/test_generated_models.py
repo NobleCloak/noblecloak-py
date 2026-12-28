@@ -309,6 +309,18 @@ def all_of_problems(parts: list[dict[str, Any]], named: list[type], path: str) -
     return [f"{path}: no class of {names} is {', '.join(r.__name__ for r in referenced)} with the inline members"]
 
 
+def bounded_ref_problems(component: dict[str, Any], sub: dict[str, Any], info: Any, path: str) -> list[str]:
+    """A member typed `$ref` to an array component with its own `maxItems` beside it: the generator writes it as a list
+    of its own item class instead of naming the component, so the items are held to the component's item schema and the
+    list to the member's bound."""
+    items = [c for c in classes_in(info.annotation) if issubclass(c, BaseModel)]
+    if list not in [get_origin(a) for a in (info.annotation, *get_args(info.annotation))] or len(items) != 1:
+        return [f"{path}: {info.annotation!r} is not a list of one item class"]
+    return shape_problems(items[0], path, component["items"]) + bound_problems(
+        info, path, {"max_length": sub["maxItems"]}
+    )
+
+
 def object_problems(model: Any, schema: dict[str, Any], path: str) -> list[str]:
     """What differs between an object schema and the model for it: its members (by wire name), which are required,
     and for each member the class its annotation names (the component it references, or a model of the inline
@@ -328,21 +340,27 @@ def object_problems(model: Any, schema: dict[str, Any], path: str) -> list[str]:
         if member not in fields:
             continue
         target = sub.get("items") if sub.get("type") == "array" and "items" in sub else sub
-        named = classes_in(fields[member].annotation)
-        referenced = ref_name(target)
-        if referenced is not None:
-            if getattr(models, referenced) not in named:
-                problems.append(f"{path}.{member}: does not name models.{referenced}")
-        elif target.get("oneOf") or target.get("anyOf"):
-            problems.extend(alternative_problems(target.get("oneOf") or target["anyOf"], named, f"{path}.{member}"))
-        elif target.get("allOf"):
-            problems.extend(all_of_problems(target["allOf"], named, f"{path}.{member}"))
-        elif target.get("properties") or target.get("enum"):
-            inline = [c for c in named if issubclass(c, BaseModel | Enum)]
-            if not any(not shape_problems(c, f"{path}.{member}", target) for c in inline):
-                names = [c.__name__ for c in inline]
-                problems.append(f"{path}.{member}: no class of {names} has the shape of the inline schema")
+        problems.extend(member_problems(target, fields[member], f"{path}.{member}"))
     return problems
+
+
+def member_problems(target: dict[str, Any], info: Any, path: str) -> list[str]:
+    """What differs between a member's schema (an array's items) and the classes its annotation names."""
+    named = classes_in(info.annotation)
+    referenced = ref_name(target)
+    if referenced is not None and "maxItems" in target:
+        return bounded_ref_problems(spec_schemas()[referenced], target, info, path)
+    if referenced is not None:
+        return [] if getattr(models, referenced) in named else [f"{path}: does not name models.{referenced}"]
+    if target.get("oneOf") or target.get("anyOf"):
+        return alternative_problems(target.get("oneOf") or target["anyOf"], named, path)
+    if target.get("allOf"):
+        return all_of_problems(target["allOf"], named, path)
+    if target.get("properties") or target.get("enum"):
+        inline = [c for c in named if issubclass(c, BaseModel | Enum)]
+        if not any(not shape_problems(c, path, target) for c in inline):
+            return [f"{path}: no class of {[c.__name__ for c in inline]} has the shape of the inline schema"]
+    return []
 
 
 def root_problems(model: Any, path: str) -> tuple[list[str], Any]:
@@ -506,6 +524,24 @@ def test_a_member_that_names_the_wrong_component_is_reported() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("component", "bound", "expected"),
+    [
+        ("WithheldFields", 255, "OpenerStatement.view: no class"),
+        ("MaskedFields", 256, "OpenerStatement.view: no class"),
+    ],
+)
+def test_a_bounded_reference_with_another_bound_or_item_is_reported(component: str, bound: int, expected: str) -> None:
+    # `OpenerStatement.view.withheld` is `$ref: WithheldFields` with `maxItems: 256` beside it: another bound and the
+    # items of another component must each be reported.
+    schema = copy.deepcopy(spec_schemas()["OpenerStatement"])
+    assert object_problems(models.OpenerStatement, schema, "OpenerStatement") == []
+    withheld = schema["properties"]["view"]["properties"]["withheld"]
+    withheld.update({"$ref": f"#/components/schemas/{component}", "maxItems": bound})
+    problems = object_problems(models.OpenerStatement, schema, "OpenerStatement")
+    assert [p[: len(expected)] for p in problems] == [expected]
+
+
 ALL_OF_MEMBERS = [("PolicySetProposal", "tools"), ("ConsumeRequest", "action")]
 
 
@@ -582,7 +618,9 @@ def test_the_renamed_inline_classes_are_the_ones_their_member_names() -> None:
 NUMBERED = {
     "Action1", "Action2", "Kind1", "Kind2", "Kind3", "Approval1", "Agent1", "Problem1", "PolicyApprover1",
     "PolicyApprover2", "ApproverRef1", "ApproverRef2", "PolicySubject1", "PolicySubject2", "Tool1", "Policy1",
-    "ConnectionAuth1", "ConnectionAuth2", "ConnectionAuth3", "Transport2", "State1",
+    "ConnectionAuth1", "ConnectionAuth2", "ConnectionAuth3", "Transport2", "State1", "Action3", "ArgumentMask1",
+    "ArgumentMask2", "AvailabilityConfig1", "AvailabilityConfig2", "Caller1", "Currency1", "Per1", "Per2", "Policy2",
+    "View1",
 }  # fmt: skip
 
 
@@ -759,3 +797,10 @@ def test_a_dump_that_sends_only_what_was_set_needs_by_alias_to_keep_the_wire_nam
     # Not accepted as input by its Python name: it lands in the extras and the required `from` is missing.
     with pytest.raises(ValidationError):
         models.LooseningItem(tool_ref="t", from_="ask", to="deny")  # type: ignore[call-arg]
+
+
+@pytest.mark.parametrize("email", ["ap@example.com", "ap@example.test", "ap@corp.local", "ap@intranet"])
+def test_an_email_the_deployment_sends_is_read_as_it_is(email: str) -> None:
+    # A stricter type made one address on a reserved or internal domain fail the whole approval that names it.
+    named = models.NamedPrincipalRef.model_validate({"kind": "user", "id": "u1", "email": email})
+    assert named.email == email

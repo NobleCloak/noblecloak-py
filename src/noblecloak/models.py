@@ -1,5 +1,5 @@
 # GENERATED FILE. DO NOT EDIT BY HAND.
-# Generated from dist/openapi.public.yaml of @noblecloak/spec 0.12.0 (sha256 9ff3ceb6439ccede14f8035748bfa92afff901ff9586d9058796de72749f76c7)
+# Generated from dist/openapi.public.yaml of @noblecloak/spec 0.17.0 (sha256 65eed010a4a468d176503ac8a4498fbcd0b1b5a364dde47018edccfa5ec64f3f)
 # by scripts/generate_models.py (datamodel-code-generator 0.92.0).
 # Update the pin in conformance/, run `bun install` there and `uv run python scripts/generate_models.py`,
 # and commit the result; CI fails when this file is not what that writes.
@@ -46,7 +46,7 @@ class Problem(BaseModel):
     reason: Annotated[
         str | None,
         Field(
-            description="Only on `service_unavailable`: a code token naming the cause. The documented value is `eligibility_lookup` (the deployment could not determine whether the caller may resolve an approval, so it answers 503 and never a digest-only view or a refusal). A client treats a well-formed value it does not know as a plain 503; a client that matches on `type` keeps working.\n",
+            description="Only on `service_unavailable`: a code token naming the cause. The documented values are `eligibility_lookup` (the deployment could not determine whether the caller may resolve an approval, so it answers 503 and never a digest-only view or a refusal) and, rev 23, `role_lookup` (it could not read the caller's roles, on which an `availability` policy depends, so it answers 503 and never allows). A client treats a well-formed value it does not know as a plain 503; a client that matches on `type` keeps working.\n",
             pattern="^[a-z][a-z0-9_]{0,63}$",
         ),
     ] = None
@@ -60,7 +60,7 @@ class Problem(BaseModel):
     policy_id: Annotated[
         str | None,
         Field(
-            description="Only on `policy_conflict`: the published policy that already governs one of the (tool, subject) pairs of the policy being published.\n",
+            description="On `policy_conflict`: the published policy that already governs one of the (tool, subject) pairs of the policy being published. Rev 22, on `policy_changed`: the policy whose published version is not the one the opener named.\n",
             min_length=1,
         ),
     ] = None
@@ -68,6 +68,13 @@ class Problem(BaseModel):
         str | None,
         Field(
             description="Only on `rejected_duplicate`: the most recent rejected approval, within the window, whose identity the request repeats, readable under the rules of Who sees an approval.\n",
+            min_length=1,
+        ),
+    ] = None
+    approval_id: Annotated[
+        str | None,
+        Field(
+            description="Rev 20, only on `continuation_conflict`, and only where the deployment lists the feature `continuations.conflict_approval_id`: the open approval whose continuation differs from the one offered, present only when the caller can read that approval under the rules of Who sees an approval. Absent for a conflict between two elements of one batch, where nothing is stored, and when the conflicting obligation is no longer found. The stored continuation is not replaced.\n",
             min_length=1,
         ),
     ] = None
@@ -88,7 +95,7 @@ class Problem(BaseModel):
     member: Annotated[
         str | None,
         Field(
-            description="Only on `unsupported_policy_form` (rev 13) and on `proposal_refused` (rev 14, where it is present when the refusal has a part of the body to name), and (rev 16) on an `invalid_request` that refuses a fact binding or a condition, for example `facts.amount.path` or `config.rules[0].when[1].fact`: the member of the request body the deployment cannot enforce, as a dotted and bracketed path into the body as sent, for example `subjects[0].type`, `config.mode`, `subject`, on `POST /v1/policies/simulate` `policies[2].subjects[0].type`, or on `proposal_refused` `action.arguments.policies[1].policy.targets.tools[0]`. Keys are the member names as sent; an index is a decimal integer; the first segment is a top-level member of the request body. `detail` stays human prose. A client reads `member`, and falls back to `detail` when a rev 12 deployment omits it.\n",
+            description="Only on `unsupported_policy_form` (rev 13) and on `proposal_refused` (rev 14, where it is present when the refusal has a part of the body to name), and (rev 16) on an `invalid_request` that refuses a fact binding, a condition or (rev 22) an argument view or an `opener`, for example `facts.amount.path`, `config.rules[0].when[1].fact` or `config.approval_view.fields[0].path`: the member of the request body the deployment cannot enforce, as a dotted and bracketed path into the body as sent, for example `subjects[0].type`, `config.mode`, `subject`, on `POST /v1/policies/simulate` `policies[2].subjects[0].type`, or on `proposal_refused` `action.arguments.policies[1].policy.targets.tools[0]`. Keys are the member names as sent; an index is a decimal integer; the first segment is a top-level member of the request body. `detail` stays human prose. A client reads `member`, and falls back to `detail` when a rev 12 deployment omits it.\n",
             min_length=1,
             pattern="^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*|\\[[0-9]+\\])*$",
         ),
@@ -180,6 +187,12 @@ class PrincipalRef(BaseModel):
     )
     id: Annotated[str, Field(min_length=1)]
     kind: PrincipalKind
+    external: Annotated[
+        Literal[True] | None,
+        Field(
+            description="Rev 23: beside `kind: user`, a person the deployment knows only through the caller that acts for them (see People known only through a caller). Absent for everybody else, never `false`.\n"
+        ),
+    ] = None
 
 
 class NamedPrincipalRef(BaseModel):
@@ -188,11 +201,23 @@ class NamedPrincipalRef(BaseModel):
     )
     id: Annotated[str, Field(min_length=1)]
     kind: PrincipalKind
+    external: Annotated[
+        Literal[True] | None,
+        Field(
+            description="Rev 23: as `PrincipalRef.external`. Absent for everybody but a person known only through a caller, never `false`.\n"
+        ),
+    ] = None
     display_name: Annotated[
         str | None,
         Field(
             description="The name the deployment knows the principal by. Optional: absent when the deployment cannot name the principal, never the id repeated and never null (see Who is named on an approval).\n",
             min_length=1,
+        ),
+    ] = None
+    email: Annotated[
+        str | None,
+        Field(
+            description="Rev 21: the principal's email address. Optional: present only when the reader is a user principal of the same organisation and the named principal is a user; absent for a service, agent or guest reader, or (rev 23) an external person, and always absent for a named service principal; never the id and never null (see Who is named on an approval). `display_name` keeps its meaning: a client shows the name, then the email, then a generic word.\n"
         ),
     ] = None
 
@@ -203,6 +228,21 @@ class PolicyRef(BaseModel):
     )
     id: Annotated[str, Field(min_length=1)]
     version: Annotated[int, Field(ge=0)]
+
+
+class NamedPolicyRef(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    id: Annotated[str, Field(min_length=1)]
+    version: Annotated[int, Field(ge=0)]
+    name: Annotated[
+        str | None,
+        Field(
+            description="The policy's name. Optional and never the id repeated.\n",
+            min_length=1,
+        ),
+    ] = None
 
 
 class DecisionPolicy(BaseModel):
@@ -346,6 +386,207 @@ class Condition(BaseModel):
     ref: str | None = None
 
 
+class Approver(RootModel[int]):
+    root: Annotated[int, Field(ge=0, le=31)]
+
+
+class EvaluatedItem(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    policy: PolicyRef
+    rule: Annotated[
+        int | None,
+        Field(
+            description="The index, in the policy's `rules`, of the rule that decided. Absent when no rule matched and `mode` decided, and when a condition that could not be evaluated stopped the walk, which `stopped_at` says.\n",
+            ge=0,
+            le=31,
+        ),
+    ] = None
+    stopped_at: Annotated[
+        int | None,
+        Field(
+            description="The index, in the policy's `rules`, of the rule a condition of which could not be evaluated, so that it stopped the walk and the policy asked (see `ToolInvocationConfig`). An opener always sends it when that happened: without it and without `rule` the policy is taken to have asked by its `mode`. Never beside `rule`.\n",
+            ge=0,
+            le=31,
+        ),
+    ] = None
+    approvers: Annotated[
+        list[Approver] | None,
+        Field(
+            description="The indexes of the approver entries whose `when` held, in the list that applies: the `approvers` of the rule `rule` names when it has them, else the policy's; with `stopped_at`, that rule's when its `then` is `ask` and it has them, else an empty list, never the policy's. It only adds: an entry that carries no `when` is in force whether or not it is listed (corrected in rev 23), so an opener cannot leave one out. Absent: the entries that carry no `when` alone. None in force: the organisation's administrators, as for `ApprovalRequirement.approvers`.\n",
+            max_length=32,
+        ),
+    ] = None
+
+
+class ArgumentViewDefault(StrEnum):
+    WITHHOLD = "withhold"
+    REDACT = "redact"
+    SHOW = "show"
+
+
+class ArgumentPath(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="Rev 22: a field of the arguments, in the syntax of `FactBinding.path`, where `[*]` is every element of an array. It covers everything below it; the longest path that covers a value decides within one view.\n",
+            max_length=512,
+            pattern="^(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\]|\\[\\*\\])+$",
+        ),
+    ]
+
+
+class ArgumentMaskName(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="Rev 22: a mask the deployment has built in; `Capabilities.argument_views.masks` lists those it has. `card_last4` and `last4` keep the last four digits or characters, `ssn_redact` hides all of a social security number and keeps its shape, `email_domain` keeps the domain, `phone_last2` the last two digits, `redact` gives `[redacted]`. `pii_text` replaces card numbers, social security numbers, email addresses and phone numbers found in free text; it is a filter and not a guarantee. A card number that stands beside other digits, such as its security code or expiry date, is hidden whole and not to its last four.\n"
+        ),
+    ]
+
+
+class ArgumentMask1(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    builtin: ArgumentMaskName
+
+
+class ArgumentMask2(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    pattern: Annotated[
+        str,
+        Field(
+            description="An RE2 regular expression, matched against the string form of the value. One that is not valid RE2 is 400 `invalid_request`.\n",
+            max_length=256,
+            min_length=1,
+        ),
+    ]
+    replace: Annotated[
+        str,
+        Field(
+            description="What replaces each match, literal text and `$1` to `$9`, each a group the pattern has. Every non-overlapping match is replaced, from left to right; text outside the matches is shown as it is.\n",
+            max_length=256,
+        ),
+    ]
+
+
+class ArgumentMask(RootModel[ArgumentMask1 | ArgumentMask2]):
+    root: Annotated[
+        ArgumentMask1 | ArgumentMask2,
+        Field(description="Rev 22: how a masked field is shown: a built-in mask, or a pattern.\n"),
+    ]
+
+
+class Level(StrEnum):
+    SHOW = "show"
+    MASK = "mask"
+    WITHHOLD = "withhold"
+
+
+class FieldModel(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    path: ArgumentPath
+    level: Level
+    mask: ArgumentMask | None = None
+    description: Annotated[
+        str | None,
+        Field(
+            description="Plain text shown beside a masked or withheld field, for example `Card the refund goes back to`.\n",
+            max_length=200,
+            min_length=1,
+        ),
+    ] = None
+
+
+class ApprovalView(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    default: Annotated[ArgumentViewDefault | None, Field(description="Absent means `withhold`.\n")] = None
+    fields: Annotated[list[FieldModel] | None, Field(max_length=64)] = None
+
+
+class WithheldField(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    path: ArgumentPath
+    description: Annotated[str | None, Field(max_length=200, min_length=1)] = None
+
+
+class WithheldFields(RootModel[list[WithheldField]]):
+    root: Annotated[
+        list[WithheldField],
+        Field(
+            description="Rev 22: the fields withheld by name, from the policy or the tool's input schema and never from the call: a field is listed whether or not the call had it. On an approval it lists every such field of the views that compose, with no bound of its own; an opener sends at most 256.\n"
+        ),
+    ]
+
+
+class MaskedField(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    path: ArgumentPath
+    mask: Annotated[
+        str,
+        Field(
+            description="The name of the built-in mask, or `pattern`. The pattern itself is not given.\n",
+            min_length=1,
+        ),
+    ]
+    description: Annotated[str | None, Field(max_length=200, min_length=1)] = None
+
+
+class MaskedFields(RootModel[list[MaskedField]]):
+    root: Annotated[
+        list[MaskedField],
+        Field(
+            description="Rev 22: the fields shown through a mask. Members hidden by `default: redact` are not listed. Bounded as `WithheldFields` is.\n"
+        ),
+    ]
+
+
+class AppliedBy(StrEnum):
+    DEPLOYMENT = "deployment"
+    OPENER = "opener"
+
+
+class ArgumentsView(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    default: ArgumentViewDefault
+    withheld: WithheldFields
+    masked: MaskedFields
+    applied_by: Annotated[
+        AppliedBy,
+        Field(
+            description="`deployment`: this deployment holds the arguments and applied the view. `opener`: whoever opened the approval applied it, and this deployment never had the rest.\n"
+        ),
+    ]
+
+
+class ApprovalTag(RootModel[str]):
+    root: Annotated[str, Field(pattern="^[a-z0-9][a-z0-9_-]{0,39}$")]
+
+
+class ApprovalTags(RootModel[list[ApprovalTag]]):
+    root: Annotated[
+        list[ApprovalTag],
+        Field(
+            description="Rev 21: tags, at most 8, each a lowercase letter or digit followed by up to 39 lowercase letters, digits, `_` or `-`. The type of `Approval.tags` and of every input that sets tags: a caller's (`CreateApprovalRequest.tags`, `DecisionRequest.tags`, `context.noblecloak.tags` on AuthZEN) and a policy's (`ToolInvocationConfig.tags`, `PolicyRule.tags`). Served under the feature `approvals.tags` (see Approval tags).\n",
+            max_length=8,
+        ),
+    ]
+
+
 class HistoryEntry(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -359,6 +600,19 @@ class HistoryEntry(BaseModel):
             description="Why, in the resolver's words. Rev 14: on a deployment-applied approval that the deployment refused to apply when it was approved, the entry has `resolution: rejected`, `by` the administrator whose approval was refused, and `reason` of the form `proposal_refused:<code>`, where `<code>` is a `Problem.code` of `proposal_refused` or `policy_conflict` (see Deployment-applied proposals).\n"
         ),
     ] = None
+
+
+class RequesterMatch(StrEnum):
+    MEMBER = "member"
+    EMAIL = "email"
+    NONE = "none"
+
+
+class ActAsSelf(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    available: bool
 
 
 class ArgumentsState(StrEnum):
@@ -513,6 +767,7 @@ class Role(StrEnum):
     BASELINE = "baseline"
     TIGHTENING = "tightening"
     ROLE = "role"
+    SERVICE = "service"
 
 
 class Agent1(BaseModel):
@@ -832,9 +1087,14 @@ class PolicyKind(RootModel[str]):
     root: Annotated[
         str,
         Field(
-            description="What a policy governs (rev 10). Open-ended: the documented kinds are `tool_invocation` (whether a call to a tool is allowed, asked or denied), `spending` (provisional) and `duplicate_requests` (what happens to an identical call after a resolver rejected it) and, since rev 16, `approval_routing` (the organisation's setting for who may satisfy an approval's requirements, see `ApprovalRoutingConfig`). A client treats a kind it does not know as a policy it cannot evaluate, never as a decision, and treats that policy's `config` as opaque. Known values: tool_invocation | spending | duplicate_requests | approval_routing."
+            description="What a policy governs (rev 10). Open-ended: the documented kinds are `tool_invocation` (whether a call to a tool is allowed, asked or denied), `spending` (rev 23: how much may be spent, see `SpendingConfig`) and `duplicate_requests` (what happens to an identical call after a resolver rejected it) and, since rev 16, `approval_routing` (the organisation's setting for who may satisfy an approval's requirements, see `ApprovalRoutingConfig`) and, since rev 23, `availability` (who may connect to a provider or attach a tool, see `AvailabilityConfig`) and `call_limit` (how often a caller may call, see `CallLimitConfig`). A client treats a kind it does not know as a policy it cannot evaluate, never as a decision, and treats that policy's `config` as opaque. Known values: tool_invocation | spending | duplicate_requests | approval_routing | availability | call_limit."
         ),
     ]
+
+
+class PolicyAuthority(StrEnum):
+    SELF = "self"
+    ORGANIZATION = "organization"
 
 
 class PolicyState(StrEnum):
@@ -874,9 +1134,9 @@ class FactBinding(BaseModel):
     path: Annotated[
         str,
         Field(
-            description="Where the value is, from the root of the arguments: one or more segments, each `.key` (a member; `key` starts with a letter or `_` and holds letters, digits, `_` and `-`) or `[N]` (the element at the non-negative index `N` of an array). For example `.amount`, `.target.env`, `.lines[0].price`. A wildcard (`[*]`) or a recursive descent (`..key`) selects a set, not one value, and is refused with 400 `invalid_request` naming the binding in `member`.\n",
+            description="Where the value is, from the root of the arguments: one or more segments, each `.key` (a member; `key` starts with a letter or `_` and holds letters, digits, `_` and `-`) or `[N]` (the element at the non-negative index `N` of an array). For example `.amount`, `.target.env`, `.lines[0].price`. A recursive descent (`..key`) is refused with 400 `invalid_request` naming the binding in `member`. Rev 22: `[*]` is every element of an array, on a deployment that lists `tools.facts_wildcard`; any other refuses it the same way. A path with `[*]` selects a set: a `count` is the number of values selected, and a fact of any other type has a value only when exactly one is selected. A path with `[*]` that selects nothing (an empty array, or no element with the member) leaves a fact of every type with no value, a `count` included: it is not 0, so a condition on it is unevaluable, and `exists` is false. (A `count` whose path has no `[*]` is 0 on an empty array.) When more than one is selected such a fact is ambiguous: every condition on it is unevaluable, `exists` included, so its policy asks and is never decided as if the field were absent.\n",
             max_length=512,
-            pattern="^(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])+$",
+            pattern="^(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\]|\\[\\*\\])+$",
         ),
     ]
     type: Type
@@ -994,19 +1254,83 @@ class ApprovalRoutingConfig(BaseModel):
     ]
 
 
-class Limit(BaseModel):
+class SpendingAmount(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    amount: float
-    currency: str
+    amount: Annotated[float, Field(gt=0.0, le=1000000000000.0)]
+    currency: Annotated[str, Field(pattern="^[A-Z]{3}$")]
 
 
-class SpendingConfig(BaseModel):
+class Per(StrEnum):
+    DAY = "day"
+    MONTH = "month"
+
+
+class Total(StrEnum):
+    EACH = "each"
+    TOGETHER = "together"
+
+
+class Over(StrEnum):
+    DENY = "deny"
+    ASK = "ask"
+
+
+class SpendPath(RootModel[str]):
+    root: Annotated[
+        str,
+        Field(
+            description="Rev 23: where a value is, from the root of a call's arguments, in the grammar of `FactBinding.path` without `[*]`, on every deployment.\n",
+            max_length=512,
+            pattern="^(\\.[A-Za-z_][A-Za-z0-9_-]*|\\[[0-9]+\\])+$",
+        ),
+    ]
+
+
+class Unit(StrEnum):
+    MAJOR = "major"
+    MINOR = "minor"
+
+
+class Amount(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    limit: Limit
+    path: SpendPath
+    unit: Annotated[
+        Unit,
+        Field(
+            description='`major`: the value is in whole units of the currency (dollars). `minor`: in its minor units (cents). The value is a JSON number or a plain decimal string such as `"12.50"`, with no sign, exponent, symbol or separator.\n'
+        ),
+    ]
+
+
+class Currency(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    path: SpendPath
+
+
+class Currency1(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    fixed: Annotated[str, Field(pattern="^[A-Z]{3}$")]
+
+
+class ToolSpend(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    amount: Amount
+    currency: Annotated[
+        Currency | Currency1,
+        Field(
+            description="Where the currency of the call is, or the one it always is: exactly one of `path` and `fixed`. `fixed` is an upper-case ISO 4217 code; a write naming one it does not have is 400 `invalid_request`.\n"
+        ),
+    ]
 
 
 class AfterRejection(StrEnum):
@@ -1039,6 +1363,94 @@ class DuplicateRequestsConfig(BaseModel):
             ge=1,
         ),
     ] = None
+
+
+class Action3(StrEnum):
+    CONNECT = "connect"
+    ATTACH = "attach"
+
+
+class Provider(RootModel[str]):
+    root: Annotated[str, Field(min_length=1)]
+
+
+class AvailabilityConfig1(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    actions: Annotated[list[Action3], Field(min_length=1)]
+    providers: Annotated[
+        list[Provider] | None,
+        Field(
+            description="The providers `connect` covers, each a `Connection.provider_ref`. Absent: every provider. Legal only where `actions` holds `connect`.\n",
+            max_length=100,
+            min_length=1,
+        ),
+    ] = None
+    only: Annotated[
+        list[ApproverRef],
+        Field(
+            description="Only a caller who is one of these users, or holds one of these roles, may. The role `everyone` is held by every caller.\n",
+            max_length=100,
+            min_length=1,
+        ),
+    ]
+    except_: Annotated[
+        list[ApproverRef] | None,
+        Field(
+            alias="except",
+            description="Everybody may but a caller who is one of these users, or holds one of these roles.\n",
+            max_length=100,
+            min_length=1,
+        ),
+    ] = None
+
+
+class AvailabilityConfig2(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    actions: Annotated[list[Action3], Field(min_length=1)]
+    providers: Annotated[
+        list[Provider] | None,
+        Field(
+            description="The providers `connect` covers, each a `Connection.provider_ref`. Absent: every provider. Legal only where `actions` holds `connect`.\n",
+            max_length=100,
+            min_length=1,
+        ),
+    ] = None
+    only: Annotated[
+        list[ApproverRef] | None,
+        Field(
+            description="Only a caller who is one of these users, or holds one of these roles, may. The role `everyone` is held by every caller.\n",
+            max_length=100,
+            min_length=1,
+        ),
+    ] = None
+    except_: Annotated[
+        list[ApproverRef],
+        Field(
+            alias="except",
+            description="Everybody may but a caller who is one of these users, or holds one of these roles.\n",
+            max_length=100,
+            min_length=1,
+        ),
+    ]
+
+
+class AvailabilityConfig(RootModel[AvailabilityConfig1 | AvailabilityConfig2]):
+    root: Annotated[
+        AvailabilityConfig1 | AvailabilityConfig2,
+        Field(
+            description="The configuration of an `availability` policy (rev 23): who may connect to a tool provider or attach a tool (see Who may connect or attach). A policy of this kind takes the organisation subject only; any other subject is 422 `unsupported_policy_form`. Its `targets` name the tools `attach` covers, absent or `{ tools: all }` for every tool; a policy whose `actions` lack `attach` names none, and one that does is 422 `unsupported_policy_form`. Exactly one of `only` and `except` is sent. In force from the answer of its publish. Served under the feature `policies.availability`.\n"
+        ),
+    ]
+
+
+class Per1(StrEnum):
+    MINUTE = "minute"
+    HOUR = "hour"
+    DAY = "day"
 
 
 class PolicySubjectType(StrEnum):
@@ -1146,6 +1558,12 @@ class Policy1(BaseModel):
         PolicySubject | None,
         Field(description="The subject of the policy that matched the call.\n"),
     ] = None
+    authority: Annotated[
+        PolicyAuthority | None,
+        Field(
+            description="Rev 23: `self` on an entry from a policy the person wrote for themselves. Such an entry does not count as a policy that matched, so a default may be listed beside it, and it `contributed` only when it made the decision tighter than the rest (see Rules a person sets for themselves). Absent means `organization`.\n"
+        ),
+    ] = None
     source: Annotated[
         str | None,
         Field(
@@ -1190,6 +1608,14 @@ class ConsideredPolicies(BaseModel):
     composed: Composed
 
 
+class ApproverArguments(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    arguments: dict[str, Any]
+    arguments_view: ArgumentsView
+
+
 class SimulateResult(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -1225,6 +1651,12 @@ class SimulateResult(BaseModel):
         Field(
             description="Rev 16: only on a `step_up`, as on `Decision`: the facts whose absence stopped the walk of a contributing policy.\n",
             min_length=1,
+        ),
+    ] = None
+    approver_arguments: Annotated[
+        ApproverArguments | None,
+        Field(
+            description="Rev 22: only on a `step_up` of an action that carries `arguments`, where a view applies and the deployment lists `approvals.argument_views`: what an approver would see.\n"
         ),
     ] = None
     considered: ConsideredPolicies | None = None
@@ -1509,6 +1941,24 @@ class Tool(BaseModel):
             description="Rev 16: the facts a call to this tool carries, each read from its arguments. Absent: the tool declares none. Set only by a deployment that lists the feature `tools.facts`.\n"
         ),
     ] = None
+    spend: Annotated[
+        ToolSpend | None,
+        Field(
+            description="Rev 23: how a call to this tool spends money (see How much may be spent). Absent: the tool declares none, and no `spending` limit counts it. Set only by a deployment that lists the feature `policies.spending_limits`.\n"
+        ),
+    ] = None
+    spend_missing: Annotated[
+        Literal[True] | None,
+        Field(
+            description="Rev 23: the deployment knows the tool as one that can move money, and it declares no `spend`. Absent otherwise. Set only by a deployment that lists the feature `policies.spending_limits`.\n"
+        ),
+    ] = None
+    built_in: Annotated[
+        Literal[True] | None,
+        Field(
+            description="Rev 23: a tool the deployment provides itself, listed only with `include=built_in` on `GET /v1/tools`. It is read-only: `PATCH /v1/tools/{id}` is 403. Set only by a deployment that lists the feature `tools.built_in`.\n"
+        ),
+    ] = None
 
 
 class ToolWrite(BaseModel):
@@ -1531,6 +1981,12 @@ class ToolWrite(BaseModel):
         ToolFacts | None,
         Field(description="Rev 16: the facts the tool declares (see `Tool.facts`).\n"),
     ] = None
+    spend: Annotated[
+        ToolSpend | None,
+        Field(
+            description="Rev 23: how a call to the tool spends money (see `Tool.spend`). A tool inside a policy-set proposal carries none.\n"
+        ),
+    ] = None
 
 
 class ToolPatch(BaseModel):
@@ -1545,6 +2001,12 @@ class ToolPatch(BaseModel):
         ToolFacts | None,
         Field(
             description="Rev 16: replaces the tool's whole map of facts; `null` removes every fact. A fact a published policy's condition names may be removed: that fact then has no value, so a condition naming it is unevaluable (false under `exists`), with the consequences the evaluation in `ToolInvocationConfig` gives.\n"
+        ),
+    ] = None
+    spend: Annotated[
+        ToolSpend | None,
+        Field(
+            description="Rev 23: replaces how the tool spends money; `null` removes it. Where a published `spending` limit names the tool, its calls are refused while it has no `spend` (see How much may be spent).\n"
         ),
     ] = None
 
@@ -1729,6 +2191,14 @@ class OriginsWrite(BaseModel):
     ]
 
 
+class CallCeiling(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    calls: Annotated[int, Field(ge=1)]
+    per: Literal["minute"]
+
+
 class Limits(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -1762,6 +2232,12 @@ class Limits(BaseModel):
         Field(
             description="The most bytes of arguments (RFC 8785 canonical JSON) this deployment keeps for an approval of a tool that shows its arguments to approvers. Larger arguments are refused with 400 `invalid_request`, whose `detail` says so; absent means this deployment sets no bound it advertises.\n",
             ge=1,
+        ),
+    ] = None
+    call_ceiling: Annotated[
+        CallCeiling | None,
+        Field(
+            description="Rev 23: the built-in ceiling on each caller's calls, where `policies.call_limits` is listed; absent where it is not (see How often a caller may call).\n"
         ),
     ] = None
 
@@ -1839,6 +2315,16 @@ class PolicyForms(BaseModel):
     ] = None
 
 
+class ArgumentViews(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    masks: Annotated[
+        list[ArgumentMaskName],
+        Field(description="The built-in masks a policy may name here.\n"),
+    ]
+
+
 class DeploymentAppliedItem(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -1860,14 +2346,14 @@ class Proposals(BaseModel):
     row_kinds: Annotated[
         list[str],
         Field(
-            description="The values of `PolicySetEntry.role` this deployment accepts. Open-ended: a client treats a kind it does not know as one it does not send. Known values: baseline | tightening | role.\n",
+            description="The values of `PolicySetEntry.role` this deployment accepts. Open-ended: a client treats a kind it does not know as one it does not send. Known values: baseline | tightening | role | service (rev 23).\n",
             min_length=1,
         ),
     ]
     members: Annotated[
         list[str],
         Field(
-            description="The optional members of `PolicySetProposal` beyond those of rev 14 that this deployment accepts, possibly none. Open-ended: a client treats a member it does not know as one it does not send. Known values: tool_grants.\n"
+            description="The optional members of `PolicySetProposal` beyond those of rev 14 that this deployment accepts, possibly none. Open-ended: a client treats a member it does not know as one it does not send. Known values: tool_grants | approval_view (rev 22: on a proposed policy's `config`).\n"
         ),
     ]
 
@@ -1900,7 +2386,7 @@ class Capabilities(BaseModel):
     features: Annotated[
         list[str],
         Field(
-            description="The route families served here (every family except `approvals`, which `resolutions` advertises: `runs`, `webhooks`, `origins`, `policies`, `agents`, `principals`, `connections`, `records.checkpoints`, `records.chain`, `evidence`), the hosted-only features (`policies.author`, `policies.publish`, `policies.import_export`, `policies.retire` (rev 11: retiring a policy and discarding its draft), `connections.oauth` (rev 11: the OAuth authorize step of a connection), `connections.user_links` (rev 11: each user's own credential link to a `per_user` registration, with consent), `records.verify` and `evidence.export`) and the features a deployment of either kind may have. `approvals.rejected_duplicate` (rev 10) says the deployment applies the rejected-duplicate rule (see Terminal states free the identity), and a deployment that does not list it keeps the rev 9 behaviour, where a rejection frees the identity. `approvals.available_actions` (rev 15) says the deployment sets `Approval.available_actions` on the single read of a pending approval, and a deployment that does not list it never sets the member. `policies.tightest_wins` (rev 11) states how the deployment composes `tool_invocation` policies: across every entry that matched a call the tightest mode wins, `deny` over needs approval (`ask`, `escalate`) over `always_allow`, and `not_granted` composes as `deny` (provisional, as `not_granted` is); a mode is loosened only through an exemption the deployment defines. Its default is a fallback, listed in `considered` only when no policy of its kind matched. A decision's `policy` names one of the entries that contributed, the deployment's choice, and the `considered` of a simulation gives the set (`contributed`). A deployment that does not list `policies.tightest_wins` states no rule. Rev 16: `tools.facts` says the deployment reads the facts of a call through `Tool.facts`; `policies.rules` says it evaluates `ToolInvocationConfig.rules`, lists `rule` and `missing_facts` in `considered`, and sets `Decision.missing_facts`; `approvals.requirements` says it enforces `ToolInvocationConfig.approvers` and `exclude`, serves `approval_routing` policies, and sets `Approval.requirements`. A deployment that does not list one of them refuses its members (422 `unsupported_policy_form`) and never sets the members it serves, so it behaves as rev 15. An edge deployment omits the hosted-only features and the families that are hosted-only.\n"
+            description="The route families served here (every family except `approvals`, which `resolutions` advertises: `runs`, `webhooks`, `origins`, `policies`, `agents`, `principals`, `connections`, `records.checkpoints`, `records.chain`, `evidence`), the hosted-only features (`policies.author`, `policies.publish`, `policies.import_export`, `policies.retire` (rev 11: retiring a policy and discarding its draft), `connections.oauth` (rev 11: the OAuth authorize step of a connection), `records.verify` and `evidence.export`) and the features a deployment of either kind may have. `connections.user_links` (rev 11: each user's own credential link to a `per_user` registration, with consent) was hosted only until rev 23; an edge deployment may list it since. `approvals.rejected_duplicate` (rev 10) says the deployment applies the rejected-duplicate rule (see Terminal states free the identity), and a deployment that does not list it keeps the rev 9 behaviour, where a rejection frees the identity. `approvals.available_actions` (rev 15) says the deployment sets `Approval.available_actions` on the single read of a pending approval, and a deployment that does not list it never sets the member. `policies.tightest_wins` (rev 11) states how the deployment composes `tool_invocation` policies: across every entry that matched a call the tightest mode wins, `deny` over needs approval (`ask`, `escalate`) over `always_allow`, and `not_granted` composes as `deny` (provisional, as `not_granted` is); a mode is loosened only through an exemption the deployment defines. Its default is a fallback, listed in `considered` only when no policy of its kind matched. A decision's `policy` names one of the entries that contributed, the deployment's choice, and the `considered` of a simulation gives the set (`contributed`). A deployment that does not list `policies.tightest_wins` states no rule. Rev 16: `tools.facts` says the deployment reads the facts of a call through `Tool.facts`; `policies.rules` says it evaluates `ToolInvocationConfig.rules`, lists `rule` and `missing_facts` in `considered`, and sets `Decision.missing_facts`; `approvals.requirements` says it enforces `ToolInvocationConfig.approvers` and `exclude`, serves `approval_routing` policies, and sets `Approval.requirements`. A deployment that does not list one of them refuses its members (422 `unsupported_policy_form`) and never sets the members it serves, so it behaves as rev 15. Rev 19: `approvals.quorum` says the deployment enforces `ToolInvocationConfig.approvals_needed` (and the one of a rule), so that a requirement is met by that many distinct approvers, and lists `approvals_needed` in `policy_forms`; it is listed only with `approvals.requirements`. A deployment that does not list it refuses `approvals_needed` (422 `unsupported_policy_form`) and keeps every requirement at `needed` 1, as in rev 16, and never sets `ApprovalRequirement.eligible_count`. Rev 20: `continuations.conflict_approval_id` says the deployment sets `approval_id` on a `continuation_conflict` with a stored obligation the caller may read (see `ConflictContinuation`), on either route; a deployment that does not list it never sets the member, and a client treats the conflict as a refusal. Rev 21: `approvals.tags` says the deployment keeps `Approval.tags` on every representation, takes caller tags (`tags` on `POST /v1/approvals`, on a decision and on each element of a batch, `context.noblecloak.tags` on AuthZEN) and policy tags (`ToolInvocationConfig.tags`, `PolicyRule.tags`, listed in `policy_forms` as `tags`), and filters the list and the stream by `tag` (see Approval tags). Policy tags are taken where `policy_forms` lists `tags` (a deployment that composes `tool_invocation` policies); a deployment that lists `approvals.tags` but does not compose policies refuses the member 422 `unsupported_policy_form`, as it refuses `rules`. A deployment that does not list it rejects a `tags` member and the `tag` parameter with 400 `invalid_request`, refuses a policy `tags` member with 422 `unsupported_policy_form`, ignores `context.noblecloak.tags` on AuthZEN and never sets `Approval.tags`. Rev 21: `approvals.created_by_owned` says the deployment takes `created_by=owned` on the list and the stream (the caller's own approvals and those of the service principals it created, revoked or expired ones included; a user principal only) and treats the user who created a service principal as the creator of that principal's approvals for `waiting_on`, the arguments rule and `on_deny`, never for `continuation` (see Who is named on an approval), and counts that user as the requester for every self-approval rule (see Who may resolve). A deployment that does not list it answers `created_by=owned` 400 `invalid_request` and treats only the creating principal as the creator and the requester. Rev 22: `approvals.argument_views` says the deployment enforces `ToolInvocationConfig.approval_view`, lists `approval_view` in `policy_forms`, sets `Approval.arguments_view` and sets `approver_arguments` on a simulation (see Argument views); a deployment that does not list it refuses `approval_view` with 422 `unsupported_policy_form`. `approvals.opener_view` says it takes `opener` when an approval is opened (see A view the opener applies). `tools.facts_wildcard` says it takes `[*]` in `FactBinding.path`. Rev 23: `approvals.arguments_kept` says a final approval keeps the arguments it showed (see What a finished approval keeps); a deployment that does not list it clears them. `policies.self_tightening` says the deployment applies the policies a person wrote for their own calls and, where it authors policies, takes them and the `authority` parameter of `GET /v1/policies` (see Rules a person sets for themselves); one that does not list it applies none. `policies.availability` says it takes policies of kind `availability`, enforces them and sets `Connection.provider_ref` (see Who may connect or attach); one that does not list it refuses the kind with 422 `unsupported_policy_form`. `policies.call_limits` says it takes policies of kind `call_limit`, holds the calls it carries to them and has a built-in ceiling, stated in `limits.call_ceiling` (see How often a caller may call); one that does not list it refuses the kind with 422 `unsupported_policy_form`. `policies.spending_limits` says it takes policies of kind `spending`, holds the calls it carries to them, takes `Tool.spend`, sets `spend_missing` and `Approval.over_limits` and serves `GET /v1/policies/{id}/spending` (see How much may be spent); one that does not list it refuses the kind with 422 `unsupported_policy_form`, never sets those members and refuses `spend` with that 422 or, where it predates the member, 400 `invalid_request`. `tools.built_in` says `GET /v1/tools` takes `include=built_in` and lists the tools the deployment provides itself with `built_in: true`, read-only. An edge deployment omits the hosted-only features and the families that are hosted-only.\n"
         ),
     ]
     authzen_configuration: str
@@ -1945,8 +2431,12 @@ class Capabilities(BaseModel):
     policy_forms: Annotated[
         PolicyForms | None,
         Field(
-            description="The policy forms this deployment enforces (rev 11), by kind. For `tool_invocation`: the modes, the subject types, whether a policy may target every tool (`targets_all`), and the members of `ToolInvocationConfig` besides `mode` it implements (`config_members`; rev 16 adds `rules` under `policies.rules`, and `approvers` and `exclude` under `approvals.requirements`). For `approval_routing` (rev 16, under `approvals.requirements`): the members of `ApprovalRoutingConfig` it implements; the kind is not served where the entry is absent. An advertised form is never refused with 422 `unsupported_policy_form`; a form it does not list may be. Absent means the deployment does not say, and a refused form is learnt from the 422.\n"
+            description="The policy forms this deployment enforces (rev 11), by kind. For `tool_invocation`: the modes, the subject types, whether a policy may target every tool (`targets_all`), and the members of `ToolInvocationConfig` besides `mode` it implements (`config_members`; rev 16 adds `rules` under `policies.rules`, and `approvers` and `exclude` under `approvals.requirements`; rev 19 adds `approvals_needed` under `approvals.quorum`). For `approval_routing` (rev 16, under `approvals.requirements`): the members of `ApprovalRoutingConfig` it implements; the kind is not served where the entry is absent. An advertised form is never refused with 422 `unsupported_policy_form`; a form it does not list may be. Absent means the deployment does not say, and a refused form is learnt from the 422.\n"
         ),
+    ] = None
+    argument_views: Annotated[
+        ArgumentViews | None,
+        Field(description="Rev 22: present where `approvals.argument_views` is listed.\n"),
     ] = None
     deployment_applied: Annotated[
         list[DeploymentAppliedItem] | None,
@@ -1963,7 +2453,7 @@ class Capabilities(BaseModel):
     self_approval_from_approver_surface: Annotated[
         bool | None,
         Field(
-            description="Whether a person may resolve an obligation their own agent opened when the resolving token was issued to the deployment's approver surface (the approvals module's own client). `true`: such a token resolves it; the creating principal's own token, from any client but the approver surface, is never eligible, and a token issued to the approver surface may not open an obligation on any path (`POST /v1/approvals`, a `step_up` on `POST /v1/decisions` or its batch, or an AuthZEN evaluation: 403 `forbidden`; `allow` and `deny` decisions are still answered) and may not consume a Resumption (`POST /v1/approvals/{id}/consume`: 403 `forbidden`), so one such token cannot approve an obligation and spend it. `false`: the creating principal never resolves its own obligation, from any surface. Absent means `false`, the rev 6 behaviour. A scenario that depends on it runs only where the deployment advertises the matching value.\n"
+            description="Whether a person may resolve an obligation their own agent opened when the resolving token was issued to the deployment's approver surface (the approvals module's own client). `true`: such a token resolves it; the creating principal's own token, from any client but the approver surface, is never eligible, and a token issued to the approver surface may not open an obligation on any path (`POST /v1/approvals`, a `step_up` on `POST /v1/decisions` or its batch, or an AuthZEN evaluation: 403 `forbidden`; `allow` and `deny` decisions are still answered) and may not consume a Resumption (`POST /v1/approvals/{id}/consume`: 403 `forbidden`), so one such token cannot approve an obligation and spend it. `false`: the creating principal never resolves its own obligation, from any surface. Absent means `false`, the rev 6 behaviour. Rev 21: where `approvals.created_by_owned` is listed, the owner of a creating service principal (the user who created it) is that person: this setting governs the owner exactly as it governs the creator, so with `true` the owner resolves from the approver surface and from nowhere else, and with `false` from nowhere. Rev 23: it does not reach the member an external requester is matched to (`Approval.requester_match`), who resolves that approval from nowhere. A scenario that depends on it runs only where the deployment advertises the matching value.\n"
         ),
     ] = None
     user_resolve_scope: Annotated[
@@ -2025,7 +2515,12 @@ class AuthzenEvaluationRequest(BaseModel):
     subject: AuthzenSubject
     action: AuthzenAction
     resource: AuthzenSubject
-    context: dict[str, Any] | None = None
+    context: Annotated[
+        dict[str, Any] | None,
+        Field(
+            description="Open, as AuthZEN's own `context` is. Rev 21: on a deployment that lists `approvals.tags`, `noblecloak.tags` (an `ApprovalTags`, mirroring the response's `context.noblecloak`) is the caller's tags for the approval a step-up opens or joins, as `DecisionRequest.tags` is; invalid tags are 400 `invalid_request` naming the member. A deployment that does not list the feature ignores the member, and its answer is unchanged (see Approval tags).\n"
+        ),
+    ] = None
 
 
 class AuthzenConfiguration(BaseModel):
@@ -2107,6 +2602,91 @@ class SimulateEnvelope(BaseModel):
     )
     data: SimulateResult
     meta: Meta
+
+
+class Period(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    starts_at: Timestamp
+    resets_at: Timestamp
+
+
+class Caller1(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    type: Annotated[str, Field(description="Known values: user | agent | service.")]
+    id: str
+
+
+class Caller(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    caller: Caller1
+    spent: Annotated[float, Field(ge=0.0)]
+
+
+class PolicySpending(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    period: Period
+    limit: SpendingAmount
+    total: Total
+    spent: Annotated[
+        float | None,
+        Field(
+            description="For `together` only: what everyone the policy covers has used, in whole units of the limit's currency.\n",
+            ge=0.0,
+        ),
+    ] = None
+    callers: Annotated[
+        list[Caller] | None,
+        Field(
+            description="For `each` only: a page of the callers that have used some of the limit, the highest first.\n"
+        ),
+    ] = None
+
+
+class PolicySpendingEnvelope(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    data: PolicySpending
+    meta: Meta
+
+
+class Policy2(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    id: str
+    name: Annotated[str, Field(min_length=1)]
+
+
+class Per2(StrEnum):
+    DAY = "day"
+    MONTH = "month"
+
+
+class ApprovalOverLimit(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    policy: Policy2
+    limit: SpendingAmount
+    per: Per2
+    total: Total
+    over_by: Annotated[
+        float | None,
+        Field(
+            description="By how much the call would pass the limit, in whole units of its currency. Given only to an administrator or a reader who may resolve the approval now, on the single read, the list and the stream alike; absent for everyone else, the requester and the creator included, since with the call's amount and the limit it gives away what others spent.\n",
+            gt=0.0,
+        ),
+    ] = None
+    resets_at: Timestamp
 
 
 class PolicyImportEnvelope(BaseModel):
@@ -2198,28 +2778,6 @@ class DecisionContext(BaseModel):
     group_id: str | None = None
 
 
-class DecisionRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    actor: ActorHint | None = None
-    action: Action
-    resource: Resource | None = None
-    context: DecisionContext | None = None
-    continuation: Continuation | None = None
-    expect_approval_id: Annotated[
-        str | None,
-        Field(description="A hint only, used to log a mismatch. This route never consumes.\n"),
-    ] = None
-
-
-class DecisionBatchRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="allow",
-    )
-    requests: Annotated[list[DecisionRequest], Field(max_length=100, min_length=1)]
-
-
 class Decision(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -2228,7 +2786,7 @@ class Decision(BaseModel):
     reason: Annotated[
         str | None,
         Field(
-            description="For example `not_granted`, `rate_limited`, `unknown_tool`, `approval_unroutable`, `rejected_duplicate`, `credential_link_required` (rev 11: a `deny` for a direct call by a caller with no usable credential link to the `per_user` registration of the tool, when no approval is opened).\n"
+            description="For example `not_granted`, `rate_limited`, `unknown_tool`, `approval_unroutable`, `rejected_duplicate`, `credential_link_required` (rev 11: a `deny` for a direct call by a caller with no usable credential link to the `per_user` registration of the tool, when no approval is opened), `spending_limit_reached` (rev 23: a call a `spending` limit refuses, see How much may be spent).\n"
         ),
     ] = None
     action_digest: Annotated[
@@ -2261,15 +2819,68 @@ class Decision(BaseModel):
     ] = None
 
 
-class CreateApprovalRequest(BaseModel):
+class WithheldItem(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
-    action: Action
-    continuation: Continuation
-    run_id: Annotated[str | None, Field(min_length=1)] = None
-    resource: Resource | None = None
-    context: DecisionContext | None = None
+    path: ArgumentPath
+    description: Annotated[str | None, Field(max_length=200, min_length=1)] = None
+
+
+class MaskedItem(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    path: ArgumentPath
+    mask: Annotated[
+        str,
+        Field(
+            description="The name of the built-in mask, or `pattern`. The pattern itself is not given.\n",
+            min_length=1,
+        ),
+    ]
+    description: Annotated[str | None, Field(max_length=200, min_length=1)] = None
+
+
+class View(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    arguments: Annotated[
+        dict[str, Any],
+        Field(
+            description="The arguments after the view: shown values, masked values as strings, withheld fields absent. Bounded as `limits.approval_arguments_max_bytes` says.\n"
+        ),
+    ]
+    default: ArgumentViewDefault
+    withheld: Annotated[
+        list[WithheldItem],
+        Field(
+            description="Rev 22: the fields withheld by name, from the policy or the tool's input schema and never from the call: a field is listed whether or not the call had it. On an approval it lists every such field of the views that compose, with no bound of its own; an opener sends at most 256.\n",
+            max_length=256,
+        ),
+    ]
+    masked: Annotated[
+        list[MaskedItem],
+        Field(
+            description="Rev 22: the fields shown through a mask. Members hidden by `default: redact` are not listed. Bounded as `WithheldFields` is.\n",
+            max_length=256,
+        ),
+    ]
+
+
+class OpenerStatement(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    view: View
+    evaluated: Annotated[
+        list[EvaluatedItem],
+        Field(
+            description="The policies whose result asked, at the versions evaluated. Empty when no policy asked and the opener's default did.\n",
+            max_length=64,
+        ),
+    ]
 
 
 class ApprovalRequirement(BaseModel):
@@ -2278,7 +2889,7 @@ class ApprovalRequirement(BaseModel):
     )
     id: Annotated[str, Field(description="Stable within the approval.\n", min_length=1)]
     policies: Annotated[
-        list[PolicyRef],
+        list[NamedPolicyRef],
         Field(
             description="The policies that contributed the requirement, at the versions that decided.\n",
             min_length=1,
@@ -2294,14 +2905,41 @@ class ApprovalRequirement(BaseModel):
     needed: Annotated[
         int,
         Field(
-            description="How many eligible principals must approve to meet it. Always 1 in rev 16.\n",
+            description="How many distinct eligible principals must approve to meet it. 1 in rev 16, and wherever the deployment does not list the feature `approvals.quorum`; with it, the `approvals_needed` of the policy or rule that contributed the requirement (see `ToolInvocationConfig.approvals_needed`), at most 10. A principal that has answered the requirement, by approving or rejecting, is not eligible for it again, so each answer that counts is a different principal's. An administrator's `break_glass` approve counts as one answer, never as meeting the requirement outright. The requirement is met once `needed` answers that count have been given; an answer from a principal who is no longer eligible when the last one lands stays in `approvals` as the record and may not count, which the deployment decides.\n",
             ge=1,
         ),
     ]
+    eligible_count: Annotated[
+        int | None,
+        Field(
+            description="Rev 19: how many principals could still answer this requirement while its approval is pending, when that is fewer than the answers it still needs (`needed` less the answers that count). Absent when the deployment did not resolve the holders it lists, when they are enough, once the approval is no longer pending, and on a deployment that does not list `approvals.quorum`. The approval opens and stays open either way: roles change, so a requirement nobody can meet is signalled here and never refused. A reader that shows it may say that only that many are eligible. Compatibility: `ApprovalRequirement` is closed (`additionalProperties: false` since rev 16), so a validator of rev 16 to 18, including the rev 16 to 18 conformance kit, rejects a response that carries this member; a rev 19 deployment sets it only where it lists `approvals.quorum`, and a client of an earlier revision that validates strictly must be updated first.\n",
+            ge=0,
+        ),
+    ] = None
     met: bool
     approvals: Annotated[
         list[Approval1],
         Field(description="The approvals that count toward it, oldest first.\n"),
+    ]
+
+
+class View1(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    tool_ref: Annotated[str, Field(min_length=1)]
+    subject: Annotated[
+        PolicySubject | None,
+        Field(
+            description="The subject of a `role` row, `{ type: role, id: <key> }`, or (rev 23) of a `service` row, `{ type: service, id }`. Absent on the entry of a `baseline`.\n"
+        ),
+    ] = None
+    view: Annotated[ApprovalView, Field(description="The proposed `approval_view`.\n")]
+    shows_more: Annotated[
+        bool,
+        Field(
+            description="`true` when an approver of that tool's calls could see a value, whole or masked, that the tool's setting and the policies in force hide today. A client says so plainly. The view is compared with what applies today to every call the row governs. A policy in force counts only when every caller the row governs holds it (its subject is the organisation, the role `everyone`, the row's own subject or, for a `service` row (rev 23), the agent its service principal is bound to today) and it allows no call (neither its `mode` nor the `then` of a rule is `always_allow`); one with no view counts as the tool's setting, as when views compose. When no policy counts, the comparison is with the tool's setting. A deployment that cannot tell answers `true`.\n"
+        ),
     ]
 
 
@@ -2323,7 +2961,7 @@ class LooseningItem(BaseModel):
     subject: Annotated[
         PolicySubject | None,
         Field(
-            description="Rev 18: the subject of the `role` row the entry is for, `{ type: role, id: <key> }`. Absent on the entry of a `baseline`, which is for every caller.\n"
+            description="Rev 18: the subject of the `role` row the entry is for, `{ type: role, id: <key> }`, or (rev 23) of the `service` row, `{ type: service, id }`. Absent on the entry of a `baseline`, which is for every caller.\n"
         ),
     ] = None
 
@@ -2340,16 +2978,22 @@ class ApprovalPreview(BaseModel):
     model_config = ConfigDict(
         extra="allow",
     )
+    views: Annotated[
+        list[View1] | None,
+        Field(
+            description="Rev 22, where `Capabilities.proposals.members` lists `approval_view`: one entry for each proposed policy that carries `approval_view`, in proposal order. Absent when none does.\n"
+        ),
+    ] = None
     simulations: Annotated[
         list[Simulation],
         Field(
-            description="One entry for each tool that the proposal's policies govern, in the order the tools first appear in `policies`: the decision for a call to that tool, composed for the agent of the proposal, as a simulation as `{ type: agent, id: <agent.id> }` with every proposed body standing beside the policies in force and the proposal's tools registered. Once the agent is bound, the bound service principal holds those policies, besides its own `service` policies. Rev 18: for a proposal without `agent`, the simulation is as `{ type: role, id: everyone }`, the baseline every caller holds. A simulation as `everyone` or as the agent does not show what a `role` row does, since neither holds the role: `loosening` and `ineffective` report the `role` rows.\n"
+            description="One entry for each tool that the proposal's policies govern, in the order the tools first appear in `policies`: the decision for a call to that tool, composed for the agent of the proposal, as a simulation as `{ type: agent, id: <agent.id> }` with every proposed body standing beside the policies in force and the proposal's tools registered. Once the agent is bound, the bound service principal holds those policies, besides its own `service` policies. Rev 18: for a proposal without `agent`, the simulation is as `{ type: role, id: everyone }`, the baseline every caller holds. A simulation as `everyone` or as the agent does not show what a `role` row does, since neither holds the role: `loosening` and `ineffective` report the `role` rows. Rev 23: nor does it show what a `service` row does, which only its service principal holds; the same two members report it.\n"
         ),
     ]
     loosening: Annotated[
         list[LooseningItem],
         Field(
-            description="One entry for each `baseline` policy of the proposal whose mode is looser than the mode the deployment's own default gives the tool (the mode of the `considered` entry with `source` `default` that a simulation lists when no policy of the kind matched; for a tool this proposal registers, the mode it would have once registered). Rev 18: and one entry, with `subject`, for each `role` row that loosens what a holder of its role gets for the tool: `from` is what tightest-wins composes for the role now, from the published `tool_invocation` policies it holds for the tool (of the role itself, of `everyone` and of the organisation) or, where there are none, the default; `to` is what it composes with the proposal's `baseline` for the tool and the row beside them. So a `role` row loosens only where no published policy the role holds governs the tool. `deny` is tighter than `ask` and `escalate`, which are tighter than `always_allow`. A row that keeps or tightens what it is compared with has no entry, so an empty list says that approving loosens nothing for any caller. A `tightening` never loosens: opening refuses one looser than what the agent gets without it (`tightening_looser`).\n"
+            description="One entry for each `baseline` policy of the proposal whose mode is looser than the mode the deployment's own default gives the tool (the mode of the `considered` entry with `source` `default` that a simulation lists when no policy of the kind matched; for a tool this proposal registers, the mode it would have once registered). Rev 18: and one entry, with `subject`, for each `role` row that loosens what a holder of its role gets for the tool: `from` is what tightest-wins composes for the role now, from the published `tool_invocation` policies it holds for the tool (of the role itself, of `everyone` and of the organisation) or, where there are none, the default; `to` is what it composes with the proposal's `baseline` for the tool and the row beside them. So a `role` row loosens only where no published policy the role holds governs the tool. Rev 23: and one entry, with `subject`, for each `service` row whose service principal gets a looser mode for the tool once the proposal is applied: `from` is what tightest-wins composes for the service principal now, from the published `tool_invocation` policies it holds for the tool (its own `service` policies, those of the agent it is bound to, of `everyone` and of the organisation) or, where there are none, the default; `to` is what it composes once the proposal is applied, with the binding the proposal makes, its `baseline` for the tool, its `tightening` for the tool where the service principal is then bound to the proposal's agent, and the row beside them. A row alone never loosens another policy. `deny` is tighter than `ask` and `escalate`, which are tighter than `always_allow`. A row that keeps or tightens what it is compared with has no entry, so an empty list says that no `baseline`, `role` or `service` row of the proposal loosens what it is compared with. It does not say that of a changed binding: `agent.principal_id` can loosen what a service principal gets for a tool, since the one bound before no longer holds the agent's policies and the one bound next does, and this list reports that only in the entry of a `service` row for that service principal and that tool. A `tightening` never loosens: opening refuses one looser than what the agent gets without it (`tightening_looser`).\n"
         ),
     ]
     grants: Annotated[
@@ -2361,7 +3005,7 @@ class ApprovalPreview(BaseModel):
     ineffective: Annotated[
         list[IneffectiveItem] | None,
         Field(
-            description="Rev 18: one entry for each `role` row of the proposal whose mode is looser than the tightest mode a `tool_invocation` policy of the role `everyone` gives the same tool, counting the published policies and the proposal's own `baseline` rows. Under tightest-wins such a row changes nothing for the role while that policy of `everyone` stands. It is reported to the approver and refuses nothing. Absent or empty means no row of the proposal is shadowed this way.\n"
+            description="Rev 18: one entry for each `role` row and (rev 23) each `service` row of the proposal whose mode is looser than the tightest mode a `tool_invocation` policy of the role `everyone` gives the same tool, counting the published policies and the proposal's own `baseline` rows. Under tightest-wins such a row changes nothing for the role or the service principal while that policy of `everyone` stands. Only policies of `everyone` are compared: a `service` row that a policy of the bound agent shadows has no entry here. It is reported to the approver and refuses nothing. Absent or empty means no row of the proposal is shadowed this way.\n"
         ),
     ] = None
 
@@ -2429,6 +3073,12 @@ class Record(BaseModel):
             description="Whether the deployment linked this record to the approval named by `approval_id`. Present on the 201 of `POST /v1/records` (and of each element of `POST /v1/records/batch`) only when the request carried `approval_id`; absent on a read and on a record appended without one. The record is appended whether or not the link was made: a refused link is not an error and the status is 201 either way.\n"
         ),
     ] = None
+    approval_unused: Annotated[
+        Literal[True] | None,
+        Field(
+            description="Rev 23: the approval `approval_id` names ended without being used: it is `rejected`, `expired` or `withdrawn`, and was never consumed. It is read from the approval at the time of the read, so a record gains it when its approval ends that way. Never `false`: absent while the approval is open, once it was consumed, on a record that names none, for a reader who does not see the approval (see Who sees an approval), and from a deployment that does not say.\n"
+        ),
+    ] = None
     outcome: RecordOutcome | None = None
     prompt_id: str | None = None
     context: Annotated[
@@ -2464,6 +3114,78 @@ class PolicyRule(BaseModel):
     when: PolicyConditions
     then: Then
     approvers: Annotated[list[PolicyApprover] | None, Field(max_length=32, min_length=1)] = None
+    approvals_needed: Annotated[
+        int | None,
+        Field(
+            description="Rev 19: how many distinct eligible principals must approve the requirement this rule's outcome contributes (absent means 1 when the rule has its own `approvers`). Legal only with `then: ask`, as `approvers` is. The count goes with the rule's own `approvers`: it is used when they are, and with them and no `approvals_needed` the count is 1, not the policy's. A rule's `approvals_needed` without its own `approvers` is accepted and never used: the requirement keeps the policy's `approvers` and the policy's count (and the organisation's administrators, with count 1, when a fact with no value stops the walk at the rule). A matching `ask` rule with neither leaves both to the policy. See `ToolInvocationConfig.approvals_needed`, including the write-time refusal. Served under the feature `approvals.quorum`.\n",
+            ge=1,
+            le=10,
+        ),
+    ] = None
+    tags: Annotated[
+        ApprovalTags | None,
+        Field(
+            description="Rev 21: tags this rule contributes, after its policy's own, when it is the rule that decided its policy's result and that result asks. Legal with every `then`; on an `always_allow` or `deny` rule it does nothing. Served under the feature `approvals.tags` (see Approval tags and `ToolInvocationConfig.tags`).\n"
+        ),
+    ] = None
+
+
+class SpendingConfig(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    limit: SpendingAmount
+    per: Annotated[Per, Field(description="By the calendar of `time_zone`.\n")]
+    total: Annotated[
+        Total,
+        Field(description="`each`: every caller the policy covers has their own total. `together`: they share one.\n"),
+    ]
+    over: Annotated[
+        Over | None,
+        Field(
+            description="What a call that would pass the limit gets: refused, or an approval that says so. Absent means `deny`.\n"
+        ),
+    ] = None
+    time_zone: Annotated[
+        str | None,
+        Field(
+            description="An IANA time zone name, such as `America/New_York`; absent means `UTC`. One the deployment does not know is 400 `invalid_request`.\n",
+            min_length=1,
+        ),
+    ] = None
+    except_: Annotated[
+        list[PolicySubject] | None,
+        Field(
+            alias="except",
+            description="Callers this limit does not cover. An excepted caller has no limit from this policy, and there is no ceiling to fall back to; other limits that cover them still hold. The organisation is 400 `invalid_request` here. The role `everyone` is taken, and since every caller holds it, a limit that excepts it covers nobody.\n",
+            max_length=100,
+            min_length=1,
+        ),
+    ] = None
+
+
+class CallLimitConfig(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    calls: Annotated[
+        int,
+        Field(
+            description="How many calls each caller may make in one `per`.\n",
+            ge=1,
+            le=1000000,
+        ),
+    ]
+    per: Per1
+    except_: Annotated[
+        list[PolicySubject] | None,
+        Field(
+            alias="except",
+            description="Callers this limit does not cover. It lifts no other limit: an excepted caller is held to the other limits that cover them, and to the ceiling unless one of those replaces it. The organisation is 400 `invalid_request` here. The role `everyone` is taken, and since every caller holds it, a limit that excepts it covers nobody.\n",
+            max_length=100,
+            min_length=1,
+        ),
+    ] = None
 
 
 class SimulateRequest(BaseModel):
@@ -2492,6 +3214,13 @@ class Connection(BaseModel):
     url: str
     transport: Transport
     owner: Owner
+    provider_ref: Annotated[
+        str | None,
+        Field(
+            description="Rev 23: the provider this server belongs to, as an `availability` policy names it (`AvailabilityConfig.providers`). A client compares it for equality and never parses it. It stays the same when the server is removed and registered again. Two servers of one provider may share it. A deployment that lists `policies.availability` always sets it; any other may leave it out.\n",
+            min_length=1,
+        ),
+    ] = None
     created_at: Timestamp
     status: Annotated[
         str | None,
@@ -2659,6 +3388,63 @@ class WebhookListEnvelope(BaseModel):
     meta: Meta
 
 
+class DecisionRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    actor: ActorHint | None = None
+    action: Action
+    resource: Resource | None = None
+    context: DecisionContext | None = None
+    continuation: Continuation | None = None
+    expect_approval_id: Annotated[
+        str | None,
+        Field(description="A hint only, used to log a mismatch. This route never consumes.\n"),
+    ] = None
+    tags: Annotated[
+        ApprovalTags | None,
+        Field(
+            description="Rev 21, on a deployment that lists `approvals.tags`: the caller's tags for the approval a `step_up` opens or joins, merged after the policy tags. Used only when the result is `step_up`: an `allow` or a `deny` stores nothing. Not part of the call identity or the digest. A deployment that does not list the feature answers the member 400 `invalid_request` (see Approval tags).\n"
+        ),
+    ] = None
+    opener: Annotated[
+        OpenerStatement | None,
+        Field(
+            description="Rev 22, on a deployment that lists `approvals.opener_view`, and only beside `action.arg_digest`: what a caller that evaluated policy itself and keeps the arguments says about the call (see A view the opener applies). A deployment that does not list the feature answers the member 400 `invalid_request`.\n"
+        ),
+    ] = None
+
+
+class DecisionBatchRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    requests: Annotated[list[DecisionRequest], Field(max_length=100, min_length=1)]
+
+
+class CreateApprovalRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="allow",
+    )
+    action: Action
+    continuation: Continuation
+    run_id: Annotated[str | None, Field(min_length=1)] = None
+    resource: Resource | None = None
+    context: DecisionContext | None = None
+    tags: Annotated[
+        ApprovalTags | None,
+        Field(
+            description="Rev 21, on a deployment that lists `approvals.tags`: the caller's tags for the approval this opens or joins, merged after the policy tags. Not part of the call identity or the digest. A deployment that does not list the feature answers the member 400 `invalid_request` (see Approval tags).\n"
+        ),
+    ] = None
+    opener: Annotated[
+        OpenerStatement | None,
+        Field(
+            description="Rev 22, on a deployment that lists `approvals.opener_view`, and only beside `action.arg_digest`: what a caller that evaluated policy itself and keeps the arguments says about the call (see A view the opener applies). A deployment that does not list the feature answers the member 400 `invalid_request`.\n"
+        ),
+    ] = None
+
+
 class Approval(BaseModel):
     model_config = ConfigDict(
         extra="allow",
@@ -2672,23 +3458,54 @@ class Approval(BaseModel):
     state: ApprovalState
     resolution: Resolution | None = None
     tool_ref: str
+    tool_display_name: Annotated[
+        str | None,
+        Field(
+            description="Rev 21: the catalog's display name for the tool. Optional: absent when the catalog has none, never the `tool_ref` repeated and never a name derived from it (see Who is named on an approval).\n",
+            min_length=1,
+        ),
+    ] = None
     obligation_kind: ObligationKind
     action_digest: Digest
     arguments: Annotated[
         dict[str, Any] | None,
         Field(
-            description="The arguments as the caller sent them (their digest is `action_digest`). Present only on `GET /v1/approvals/{id}`, and only when the tool has `show_arguments_to_approvers` on at the time of the read, the approval is not final and the reader is the principal that created it or one eligible to approve it; absent everywhere else, and then the digest is all a reader sees (see Who sees the arguments of an approval).\n"
+            description="The arguments as the caller sent them (their digest is `action_digest`). Present only on `GET /v1/approvals/{id}`, and only when the tool has `show_arguments_to_approvers` on at the time of the read, the approval is not final and the reader is the principal that created it or one eligible to approve it; absent everywhere else, and then the digest is all a reader sees (see Who sees the arguments of an approval). Rev 22: where the approval has a view, these are the arguments after it, and the tool's setting is no condition (see Argument views). Rev 23: where the deployment lists `approvals.arguments_kept`, a final approval that kept what it showed carries it here, on the same operation and for the same readers (see What a finished approval keeps).\n"
+        ),
+    ] = None
+    arguments_view: Annotated[
+        ArgumentsView | None,
+        Field(
+            description="Rev 22: what the view hid. Present exactly when `arguments` is present and a view was applied, on a deployment that lists `approvals.argument_views` or `approvals.opener_view`; absent when the arguments are whole.\n"
+        ),
+    ] = None
+    requester_match: Annotated[
+        RequesterMatch | None,
+        Field(
+            description="Rev 22: for a requester that is a person known to the deployment only through the caller that opened the approval, whether they are also a member. `member`: they are, by a link the deployment holds, or (made plain in rev 23) by one the caller that opened the approval stated, where the member it names is an active member of the organisation; the deployment does not check a stated link further, so it only restricts: that member may not resolve this approval, from the approver surface either. `email`: a member has the same email address, and that member may not resolve this approval, in the same way. `none`: no member was found, so an approver should check that they are not approving their own request. Absent for every other requester, and on a deployment that has no such people. Absent too on that person's own reads (rev 23), which would otherwise tell the caller acting for them whether an id or an address is a member's. It grants nothing.\n"
+        ),
+    ] = None
+    act_as_self: Annotated[
+        ActAsSelf | None,
+        Field(
+            description="Rev 22: whether an approver may run the held call as themselves in place of approving it. Absent: the deployment does not say, as in rev 21. A client never offers it where `available` is `false`.\n"
         ),
     ] = None
     arguments_state: Annotated[
         ArgumentsState | None,
         Field(
-            description="Why a read shows the arguments or not. Present on `GET /v1/approvals/{id}` and on each approval of `GET /v1/approvals`; a stream event may omit it, and a client then treats the state as unknown. `shown`: `arguments` is present (never on a list row, which carries no `arguments`; the state there says what the single read would show). `not_enabled`: the tool's `show_arguments_to_approvers` is off. `not_sent`: the approval holds no arguments, because the request that opened it carried only `arg_digest` or the setting was off then. `withheld`: the reader is neither the creator nor eligible to approve. `final`: the approval is in a final state. A reader who is neither the creator nor eligible to approve is told `final` for an approval in a final state and `withheld` otherwise, never `not_enabled`, `not_sent` or `shown`; the creator and an eligible approver are told the first of `final`, `not_enabled`, `not_sent`, `shown` that applies, never `withheld`. It discloses nothing of the arguments (see Who sees the arguments of an approval).\n"
+            description="Why a read shows the arguments or not. Present on `GET /v1/approvals/{id}` and on each approval of `GET /v1/approvals`; a stream event may omit it, and a client then treats the state as unknown. `shown`: `arguments` is present (never on a list row, which carries no `arguments`; the state there says what the single read would show). `not_enabled`: the tool's `show_arguments_to_approvers` is off. `not_sent`: the approval holds no arguments, because the request that opened it carried only `arg_digest`, the setting was off then, or they were too large to keep. `withheld`: the reader is neither the creator nor eligible to approve. `final`: the approval is in a final state; rev 23, where the deployment lists `approvals.arguments_kept`, the creator and an eligible approver are told `shown` of a final approval that kept what it showed, and `final` then tells them that nothing was kept (see What a finished approval keeps). A reader who is neither the creator nor eligible to approve is told `final` for an approval in a final state and `withheld` otherwise, never `not_enabled`, `not_sent` or `shown`; the creator and an eligible approver are told the first of `final`, `not_enabled`, `not_sent`, `shown` that applies, never `withheld`. It discloses nothing of the arguments (see Who sees the arguments of an approval).\n"
         ),
     ] = None
     scope_id: str
     side_effect_level: SideEffectLevel
-    policy: PolicyRef | None = None
+    policy: NamedPolicyRef | None = None
+    tags: Annotated[
+        ApprovalTags | None,
+        Field(
+            description="Rev 21: the approval's tags, the policy tags then the caller tags, de-duplicated, at most 8. Present on every representation of the approval (the single read, a row of the list, a stream event) to every reader who can see it, on a deployment that lists the feature `approvals.tags`, and only there; always an array (`[]` when there are none), never null. A join may add tags; none is ever removed (see Approval tags).\n"
+        ),
+    ] = None
     requester: Annotated[
         NamedPrincipalRef | None,
         Field(
@@ -2698,13 +3515,13 @@ class Approval(BaseModel):
     waiting_on: Annotated[
         WaitingOn | None,
         Field(
-            description="Who a pending approval waits on, to the principal that created it and to no one else, on `GET /v1/approvals/{id}` only: never a row of `GET /v1/approvals` or an event of the stream. `count` is the number of principals eligible to resolve the approval that the deployment knows of at the time of the read; it may be zero, may change between reads, and is not a promise that any of them has been notified. `principals` is at most five of them. Rev 16: on an approval that carries `requirements`, the principals counted are those eligible for at least one unmet requirement, never the creator. Absent on an approval that is not pending and for every other reader, and absent when the deployment cannot determine who is eligible (the read is still 200, never an error on that account). For a service-principal creator `principals` is omitted and only the count is given.\n"
+            description="Who a pending approval waits on, to the principal that created it and to no one else, on `GET /v1/approvals/{id}` only: never a row of `GET /v1/approvals` or an event of the stream. `count` is the number of principals eligible to resolve the approval that the deployment knows of at the time of the read; it may be zero, may change between reads, and is not a promise that any of them has been notified. `principals` is at most five of them. Rev 16: on an approval that carries `requirements`, the principals counted are those eligible for at least one unmet requirement, never the creator. Absent on an approval that is not pending and for every other reader, and absent when the deployment cannot determine who is eligible (the read is still 200, never an error on that account). For a service-principal creator `principals` is omitted and only the count is given. Rev 21: where `approvals.created_by_owned` is listed, the owner of an approval created by a service principal reads it as the creator, with `principals` (the user-creator shape), while the service principal still reads the count only (see Who is named on an approval). The owner counts as the requester, so it is never one of the principals counted or named, as the creator never is.\n"
         ),
     ] = None
     on_deny: Annotated[
         OnDeny | None,
         Field(
-            description="What the requester's run does when the approval is denied, as the policy that matched stated it when the approval was created (rev 9): a snapshot of that policy's `on_deny`, so a later edit of the policy does not change an approval that already exists. It is the creator's alone, on every representation of the approval that the creator reads, and absent for every other reader. It is absent when no named policy matched (`policy` is absent), when the matching policy states none, and when the matching policy's mode is not `ask` or `escalate`, where `ToolInvocationConfig` makes `on_deny` illegal. A deployment that does not implement `on_deny` on its policies omits it from every approval, and a client then treats what a deny does as not stated, never as `resume` or `halt`.\n"
+            description="What the requester's run does when the approval is denied, as the policy that matched stated it when the approval was created (rev 9): a snapshot of that policy's `on_deny`, so a later edit of the policy does not change an approval that already exists. It is the creator's alone, on every representation of the approval that the creator reads, and absent for every other reader. Rev 21: where `approvals.created_by_owned` is listed, the owner of an approval created by a service principal reads it too, on the same representations (see Who is named on an approval). It is absent when no named policy matched (`policy` is absent), when the matching policy states none, and when the matching policy's mode is not `ask` or `escalate`, where `ToolInvocationConfig` makes `on_deny` illegal. A deployment that does not implement `on_deny` on its policies omits it from every approval, and a client then treats what a deny does as not stated, never as `resume` or `halt`.\n"
         ),
     ] = None
     prior_rejections: Annotated[
@@ -2716,7 +3533,14 @@ class Approval(BaseModel):
     blocked_on: Annotated[
         BlockedOn | None,
         Field(
-            description="Rev 11: the call would run through the deployment as a principal with no usable credential link (none, consent not `given`, or `degraded`) to the `per_user` registration `connection_id`. It is shown only to the principal the call would run as (the run's owner; on a direct call, the creator), on the single read and on a row of the list, and is absent for every other reader and on every stream event. An approval with `blocked_on` may still be resolved; the deployment does not execute the call or issue its resume token while it is present, and clears it once that principal's link is `linked` with `consent: given`. It follows that link on every read of a pending or approved approval: revoking consent sets it again. The way out is the link routes: `POST /v1/connections/{connection_id}/link`, then, for a registration whose `auth_kind` is `oauth`, `POST /v1/connections/{connection_id}/authorize`. A deployment that does not advertise `connections.user_links`, and so every edge deployment, never sets it.\n"
+            description="Rev 11: the call would run through the deployment as a principal with no usable credential link (none, consent not `given`, or `degraded`) to the `per_user` registration `connection_id`. It is shown only to the principal the call would run as (the run's owner; on a direct call, the creator), on the single read and on a row of the list, and is absent for every other reader and on every stream event. An approval with `blocked_on` may still be resolved; the deployment does not execute the call or issue its resume token while it is present, and clears it once that principal's link is `linked` with `consent: given`. It follows that link on every read of a pending or approved approval: revoking consent sets it again. The way out is the link routes: `POST /v1/connections/{connection_id}/link`, then, for a registration whose `auth_kind` is `oauth`, `POST /v1/connections/{connection_id}/authorize`. A deployment that does not advertise `connections.user_links` never sets it.\n"
+        ),
+    ] = None
+    over_limits: Annotated[
+        list[ApprovalOverLimit] | None,
+        Field(
+            description="Rev 23: the `spending` limits with `over: ask` that were full when this approval was opened, so that the approver is told which limit would be passed and by how much (see How much may be spent). Present on every representation of the approval to whoever may read it, and absent on every other approval. Set only by a deployment that lists the feature `policies.spending_limits`.\n",
+            min_length=1,
         ),
     ] = None
     agent: Annotated[
@@ -2757,7 +3581,7 @@ class Approval(BaseModel):
     requirements: Annotated[
         list[ApprovalRequirement] | None,
         Field(
-            description="Rev 16: what must be met before the approval is approved, one entry per requirement. Each policy whose result asked and that contributed to the step-up that opened the approval (for one opened through `POST /v1/approvals`, the step-up a decision of the same call would give) contributes one requirement, and two policies whose approver entries in force and `exclude` are the same (an entry listed twice counts once) contribute one requirement between them, which lists both. Present on every representation of the approval to every reader who can see it, on a deployment that lists the feature `approvals.requirements`, and only there: a deployment that does not list it never sets the member. Where the feature is listed, an approval without the member has one requirement, satisfied as before rev 16.\n\nJoining: a decision or `POST /v1/approvals` whose call matches an open approval joins it (two requirements are the same when their approver entries and `exclude` are). A `pending` approval that lacks requirements the call sets gains them, unmet, and emits `approval.updated`, so a joined `pending` approval never carries fewer requirements than the call sets. An `approved` approval that has not been consumed is joined as it is: its requirements are the ones in force when it was approved, and a requirement the call sets later is not added to it and does not open another approval. An approval binds the decision it answered, the same reason `on_deny` and the organisation's break-glass setting are fixed when the approval opens, and there is one approval per call identity at a time.\n\nApprove: the approver satisfies every unmet requirement they are eligible for, so one person may satisfy several, and the approval is `approved` once every requirement is met. An approve that leaves a requirement unmet answers 200 with the approval still `pending`, no `resolution`, and the requirements it satisfied recording the approver; it emits `approval.updated`. Reject: any principal eligible for at least one unmet requirement rejects the approval, whatever has been met. An approve or reject by a principal eligible for no unmet requirement is 403 `not_eligible` while the approval is `pending`; once it is not, a principal eligible for any of its requirements is answered as before rev 16 (409 `already_resolved` for an approval already resolved). The rules on the creator (see Who may resolve, and `Capabilities.self_approval_from_approver_surface`) apply on top: a requirement whose `exclude` holds `requester` is never satisfied by the creator, from any surface. A rev 15 reader never needs it.\n"
+            description="Rev 16: what must be met before the approval is approved, one entry per requirement. Each policy whose result asked and that contributed to the step-up that opened the approval (for one opened through `POST /v1/approvals`, the step-up a decision of the same call would give) contributes one requirement, and two policies whose approver entries in force, `exclude` and (rev 19) `needed` are the same (an entry listed twice counts once) contribute one requirement between them, which lists both. Present on every representation of the approval to every reader who can see it, on a deployment that lists the feature `approvals.requirements`, and only there: a deployment that does not list it never sets the member. Where the feature is listed, an approval without the member has one requirement, satisfied as before rev 16.\n\nJoining: a decision or `POST /v1/approvals` whose call matches an open approval joins it (two requirements are the same when their approver entries and `exclude` are, and, rev 19, their `needed`). A `pending` approval that lacks requirements the call sets gains them, unmet, and emits `approval.updated`, so a joined `pending` approval never carries fewer requirements than the call sets. An `approved` approval that has not been consumed is joined as it is: its requirements are the ones in force when it was approved, and a requirement the call sets later is not added to it and does not open another approval. An approval binds the decision it answered, the same reason `on_deny` and the organisation's break-glass setting are fixed when the approval opens, and there is one approval per call identity at a time. Rev 21: a join also adds its caller tags, up to the cap, where `approvals.tags` is listed, including an `approved` approval not yet consumed: its tags, unlike its requirements, still grow, and `approval.updated` is emitted when they change (see Approval tags).\n\nApprove: the approver satisfies every unmet requirement they are eligible for, so one person may satisfy several, and the approval is `approved` once every requirement is met. An approve that leaves a requirement unmet answers 200 with the approval still `pending`, no `resolution`, and the requirements it satisfied recording the approver; it emits `approval.updated`. Reject: any principal eligible for at least one unmet requirement rejects the approval, whatever has been met. An approve or reject by a principal eligible for no unmet requirement is 403 `not_eligible` while the approval is `pending`; once it is not, a principal eligible for any of its requirements is answered as before rev 16 (409 `already_resolved` for an approval already resolved). The rules on the creator (see Who may resolve, and `Capabilities.self_approval_from_approver_surface`) apply on top: a requirement whose `exclude` holds `requester` is never satisfied by the creator, from any surface (rev 21: nor by the owner of a creating service principal, where `approvals.created_by_owned` is listed). Rev 19, where `approvals.quorum` is listed: a requirement with `needed` above 1 is met by that many distinct principals, and an approve that gives it fewer leaves it unmet (the approval stays `pending`, as above). A principal that has answered a requirement is not eligible for it again, for approve or for reject, so a second approve from the same principal on a requirement it has answered is not an answer to it, and when no unmet requirement is left for it, is 403 `not_eligible`; a reject by a principal that has answered every unmet requirement it is eligible for is 403 `not_eligible` likewise. Two requirements with the same approver entries and `exclude` but a different `needed` are two requirements, and a decision that sets one an open approval lacks joins it as above. A rev 15 reader never needs it.\n"
         ),
     ] = None
 
@@ -2806,17 +3630,51 @@ class ToolInvocationConfig(BaseModel):
     exclude: Annotated[
         list[ExcludeEnum] | None,
         Field(
-            description="Rev 16: who may never satisfy this policy's requirement, whatever else makes them eligible. `requester`: the principal that opened the approval, including from the approver surface and as an organisation administrator under break-glass. Served under the feature `approvals.requirements`.\n",
+            description="Rev 16: who may never satisfy this policy's requirement, whatever else makes them eligible. `requester`: the principal that opened the approval, including from the approver surface and as an organisation administrator under break-glass. Rev 21: where `approvals.created_by_owned` is listed, `requester` also holds the owner of a creating service principal, on the same terms (see Who may resolve). Served under the feature `approvals.requirements`.\n",
             min_length=1,
+        ),
+    ] = None
+    approvals_needed: Annotated[
+        int | None,
+        Field(
+            description="Rev 19: how many distinct eligible principals must approve the requirement this policy contributes (absent means 1): \"two of the holders of `risk-committee`\" is `approvers: [{ role: risk-committee }]` with `approvals_needed: 2`. The count goes with the approvers it applies to: the requirement takes the `approvals_needed` of the matching `ask` rule when that rule's own `approvers` are used (1 if it has no count, not the policy's), otherwise the policy's. A stopped walk takes the stopping `ask` rule's `approvals_needed` (1 without one) when that rule's own `approvers` are used, and 1 when the requirement falls back to the organisation's administrators. Legal with every mode, and does nothing on a policy none of whose outcomes asks, as `approvers` does. Valid without `approvers`: it then asks for that many of the organisation's administrators. It is the `ApprovalRequirement.needed` of the requirement, and it joins the requirement's identity: two requirements with the same approvers and `exclude` but different counts are two requirements, and one approve answers every one the approver is eligible for.\n\nWrite-time refusal: when every entry of the list the count applies to is a named user (each a `user`, none with `when`) and `approvals_needed` exceeds the number of distinct users, the write is 400 `invalid_request` with `member` naming `config.approvals_needed`, or on a rule `config.rules[<i>].approvals_needed`. A list with a role or a `when` is not checked at write time, since who holds a role changes: an approval a count cannot be met for opens anyway, and says so in `ApprovalRequirement.eligible_count`. Served under the feature `approvals.quorum`; a deployment that does not list it refuses the member, here and on a rule, with 422 `unsupported_policy_form` naming it, and every requirement it keeps has `needed` 1.\n",
+            ge=1,
+            le=10,
+        ),
+    ] = None
+    tags: Annotated[
+        ApprovalTags | None,
+        Field(
+            description="Rev 21: tags this policy contributes to an approval when its result asks and it contributed a requirement to the step-up that opened it, before the tags of the rule of it that decided and before the caller's; across policies, in the order of `Approval.requirements` and, within a requirement, of its `policies` (see Approval tags). Legal with every mode, and does nothing on a policy none of whose outcomes asks, save (rev 23) where a person's self policy alone asks (see Rules a person sets for themselves). Display routing only: never part of the call identity, and never a change to who may resolve. Served under the feature `approvals.tags`, and listed in `policy_forms` as `tags`; a deployment that does not list it refuses the member, here and on a rule, with 422 `unsupported_policy_form` naming it (see Approval tags).\n"
+        ),
+    ] = None
+    approval_view: Annotated[
+        ApprovalView | None,
+        Field(
+            description="Rev 22: what an approval this policy contributes a requirement to shows of the arguments (see Argument views). Legal with every mode, and does nothing on a policy none of whose outcomes asks, save (rev 23) where a person's self policy alone asks (see Rules a person sets for themselves). Served under the feature `approvals.argument_views`.\n"
         ),
     ] = None
 
 
-class PolicyConfig(RootModel[ToolInvocationConfig | SpendingConfig | DuplicateRequestsConfig | ApprovalRoutingConfig]):
+class PolicyConfig(
+    RootModel[
+        ToolInvocationConfig
+        | SpendingConfig
+        | DuplicateRequestsConfig
+        | ApprovalRoutingConfig
+        | AvailabilityConfig
+        | CallLimitConfig
+    ]
+):
     root: Annotated[
-        ToolInvocationConfig | SpendingConfig | DuplicateRequestsConfig | ApprovalRoutingConfig,
+        ToolInvocationConfig
+        | SpendingConfig
+        | DuplicateRequestsConfig
+        | ApprovalRoutingConfig
+        | AvailabilityConfig
+        | CallLimitConfig,
         Field(
-            description="The configuration of a policy, by its kind (rev 10): `ToolInvocationConfig` for `tool_invocation`, `SpendingConfig` for `spending`, `DuplicateRequestsConfig` for `duplicate_requests` and (rev 16) `ApprovalRoutingConfig` for `approval_routing`. The schema accepts any of them; that a configuration fits its policy's `kind` is checked by the server, which answers a write whose `config` does not fit 400 `invalid_request`. A client treats the `config` of a kind it does not know as opaque.\n"
+            description="The configuration of a policy, by its kind (rev 10): `ToolInvocationConfig` for `tool_invocation`, `SpendingConfig` for `spending`, `DuplicateRequestsConfig` for `duplicate_requests`, (rev 16) `ApprovalRoutingConfig` for `approval_routing`, (rev 23) `AvailabilityConfig` for `availability` and (rev 23) `CallLimitConfig` for `call_limit`. The schema accepts any of them; that a configuration fits its policy's `kind` is checked by the server, which answers a write whose `config` does not fit 400 `invalid_request`. A client treats the `config` of a kind it does not know as opaque.\n"
         ),
     ]
 
@@ -2854,6 +3712,12 @@ class Policy(BaseModel):
     version: Annotated[int, Field(ge=0)]
     source: PolicySource
     kind: PolicyKind
+    authority: Annotated[
+        PolicyAuthority | None,
+        Field(
+            description="Read only (rev 23): whose policy it is. Set by the server when the policy is created and never changed: `self` on one a person wrote for their own calls, `organization` on every other. Absent means `organization`. Only the person it holds may write one that is `self`, so a client offers nobody else to edit it. No member of `PolicyWrite`: a client that writes back a policy it read drops it, as it does the other read-only members.\n"
+        ),
+    ] = None
     name: Annotated[str | None, Field(max_length=200, min_length=1)] = None
     description: Annotated[str | None, Field(max_length=2000)] = None
     state: PolicyState | None = None
@@ -2964,7 +3828,7 @@ class PolicySetEntry(BaseModel):
     role: Annotated[
         Role,
         Field(
-            description="`baseline`: the organisation's policy for the tool, which every caller holds (`everyone`). `tightening`: a policy of the agent alone, which only tightens what the baseline and the other policies in force give the agent. `role` (rev 18): a policy for one role of the organisation, which every holder of the role holds beside the baseline. A deployment lists the kinds of row it accepts in `Capabilities.proposals.row_kinds`.\n"
+            description="`baseline`: the organisation's policy for the tool, which every caller holds (`everyone`). `tightening`: a policy of the agent alone, which only tightens what the baseline and the other policies in force give the agent. `role` (rev 18): a policy for one role of the organisation, which every holder of the role holds beside the baseline. `service` (rev 23): a policy for one service principal of the organisation, which it holds beside the baseline and the policies of the agent it is bound to. A deployment lists the kinds of row it accepts in `Capabilities.proposals.row_kinds`.\n"
         ),
     ]
     rationale: Annotated[str, Field(max_length=500, min_length=1)]
@@ -2979,13 +3843,13 @@ class PolicySetProposal(BaseModel):
     agent: Annotated[
         Agent1 | None,
         Field(
-            description="The agent the proposal is for, a row of `/v1/agents` of the organisation. `principal_id`, when present, is a service principal of the organisation to bind to the agent on approval, as `PUT /v1/agents/{id}/principal` binds it; absent, the agent's binding is left as it is. Rev 18: optional; a proposal without it carries only `baseline` and `role` rows and, optionally, `tools`.\n"
+            description="The agent the proposal is for, a row of `/v1/agents` of the organisation. `principal_id`, when present, is a service principal of the organisation to bind to the agent on approval, as `PUT /v1/agents/{id}/principal` binds it; absent, the agent's binding is left as it is. Rev 18: optional; a proposal without it carries only `baseline`, `role` and (rev 23) `service` rows and, optionally, `tools`.\n"
         ),
     ] = None
     tools: Annotated[
         list[PolicySetProposalTool] | None,
         Field(
-            description="Tools to register on approval, as `POST /v1/tools` registers them, each owned by the organisation (`owner_kind: org`) and with a `tool_ref` that starts `ext:`.\n",
+            description="Tools to register on approval, as `POST /v1/tools` registers them, each owned by the organisation (`owner_kind: org`) and with a `tool_ref` that starts `ext:`. Rev 23: none carries `spend` (422 `proposal_refused` with `code` `shape`).\n",
             max_length=50,
         ),
     ] = None
@@ -2993,7 +3857,7 @@ class PolicySetProposal(BaseModel):
     tool_grants: Annotated[
         list[ToolGrant] | None,
         Field(
-            description="Rev 18: the `tool_ref`s of tools the organisation already owns (`owner_kind` `org`), to grant to the service principal in `agent.principal_id` on approval (see Tool grants above).\n",
+            description="Rev 18: the `tool_ref`s of tools to grant to the service principal in `agent.principal_id` on approval: tools the organisation already owns (`owner_kind` `org`) or tools the deployment itself provides to the organisation (see Tool grants above).\n",
             max_length=50,
             min_length=1,
         ),
