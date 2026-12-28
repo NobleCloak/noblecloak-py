@@ -57,21 +57,22 @@ commit.
   #5), which leaves one major release; its ceiling is the next major release, and raising it is a reviewed change
   that passes the resumption and service-principal tests. After `uv lock`, a bare lock keeps the
   floor; to move the floor, use `uv lock --upgrade-package cryptography==<new floor>`.
-  `httpx` (the service-principal token requests, `noblecloak.service_principal`) is `>=0.25.1,<0.29`. The
+  `httpx` (the service-principal token requests, `noblecloak.service_principal`) is `>=0.25.1,<0.30`. The
   floor is 0.25.1, the first release whose changelog adds support for Python 3.12, which `requires-python` here
   demands. What the token source uses (`Client.send` and `AsyncClient.send` with a per-request `stream`, `auth` and
   `follow_redirects`, an `httpx.Request` built with the timeout in its `extensions`, `httpx.Timeout.as_dict`,
   `Response.is_stream_consumed`, `close` and `aclose`, `iter_raw` and `aiter_raw`, `MockTransport`, `SyncByteStream`
   and `AsyncByteStream`) was checked on 2026-11-10 by running the service-principal tests, after the review fixes of
-  the token source, with the floor, 0.25.2, 0.26.0, 0.27.0, 0.27.2, 0.28.0 and 0.28.1 (the newest stable release, and
-  the one the ceiling was chosen from; all but the floor outside CI),
-  on Python 3.12. The client (`noblecloak.client`) adds `Client.build_request` with a `timeout`, `Client.send` with
+  the token source, with the floor, 0.25.2, 0.26.0, 0.27.0, 0.27.2, 0.28.0 and 0.28.1 (all but the floor outside CI),
+  on Python 3.12. The ceiling was raised from `<0.29` to `<0.30` on 2026-12-28: the whole suite, the `-m e2e` tests and
+  pyright passed with 0.29.0 (outside CI), whose changes are a Python 3.10 minimum and the export of `FunctionAuth`.
+  The client (`noblecloak.client`) adds `Client.build_request` with a `timeout`, `Client.send` with
   `stream=True` and `follow_redirects=False`, `Response.iter_bytes` and `aiter_bytes`, `URL.copy_with(query=None,
   fragment=None)` and `httpx.Timeout(read=None)`; its tests (`tests/test_client*.py`) were run on 2026-11-10 with the
   floor (CI), 0.27.2 and 0.28.1, on Python 3.12. The ceiling stops before the next minor release because `httpx` is pre-1.0 and its minors
   change the API (0.20 renamed `allow_redirects`; 0.28 removed `proxies` and `app`); raising it is a reviewed
   change that passes the service-principal tests, including the ones against a local server (redirect, stalled
-  and trickled body). `httpx` 1.0 so far exists only as development releases, which `<0.29` excludes. To move the
+  and trickled body). `httpx` 1.0 so far exists only as development releases, which `<0.30` excludes. To move the
   floor, use `uv lock --upgrade-package httpx==<new floor>`.
   `idna` (UTS46 checking of the token endpoint and audience hosts, `service_principal/_host.py`) is `>=3.15,<4`. It
   is declared even though `httpx` pulls it in, because the code imports it directly and UTS46 acceptance differs

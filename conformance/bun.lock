@@ -5,16 +5,16 @@
     "": {
       "name": "noblecloak-py-conformance",
       "dependencies": {
-        "@noblecloak/spec": "0.12.0",
+        "@noblecloak/spec": "0.17.0",
       },
     },
   },
   "packages": {
-    "@hono/node-server": ["@hono/node-server@2.1.5", "", { "peerDependencies": { "hono": "^4 || ^5.0.0-0" } }, "sha512-MgP/I06GdvsilDspMk/qmRzpk8LOUStP6jFAbSRi40W09DhoyUn+Mj7eyKICPqeYKybOjVFLVIAQzvu1bfIa7Q=="],
+    "@hono/node-server": ["@hono/node-server@2.1.11", "", { "peerDependencies": { "hono": "^4 || ^5.0.0-0" } }, "sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog=="],
 
-    "@noblecloak/client": ["@noblecloak/client@0.13.0", "", { "dependencies": { "canonicalize": "5.1.0", "openapi-fetch": "0.17.0" } }, "sha512-GxA7eVC1MU/rfLinLfB1nNEswkrD5vRqqLACO+VqJmm1R3ad3LCHzZrNRqaDcXv5wgMQKxrHUjbMfvLolbr8Zg=="],
+    "@noblecloak/client": ["@noblecloak/client@0.20.0", "", { "dependencies": { "canonicalize": "5.1.0", "openapi-fetch": "0.17.0" } }, "sha512-onWhpUGZFoTag4sgFUwGVid2zwH9950mNTroWr3Wq+EMh36D8XW4RJgicinQskq8Ct1vAMAOiUmXzyACM2w+EQ=="],
 
-    "@noblecloak/spec": ["@noblecloak/spec@0.12.0", "", { "dependencies": { "@hono/node-server": "2.1.5", "@noblecloak/client": "0.13.0", "@rocksolidknowledge/authzen-client": "1.0.0", "ajv": "8.20.0", "ajv-formats": "3.0.1", "hono": "4.13.14", "yaml": "2.9.1" }, "bin": { "nc-mock": "dist/cli/nc-mock.js", "nc-conform": "dist/cli/nc-conform.js" } }, "sha512-zxcJw6O9DsIQJxnQxsEmxjd4q210zl7pVmpOo5Bs61Gj48YcUw6N5mbcM6VuVMExU2ooOX3DUoSV0X/SvouGbA=="],
+    "@noblecloak/spec": ["@noblecloak/spec@0.17.0", "", { "dependencies": { "@hono/node-server": "2.1.11", "@noblecloak/client": "0.20.0", "@rocksolidknowledge/authzen-client": "1.0.0", "ajv": "8.20.0", "ajv-formats": "3.0.1", "hono": "4.13.23", "yaml": "2.9.1" }, "bin": { "nc-mock": "dist/cli/nc-mock.js", "nc-conform": "dist/cli/nc-conform.js" } }, "sha512-qIlIMkisYyEC1iIiaEdaEjqlG4xEa6/Ol7SaNqvsaVYbU55GYcE57n9Wj1DYhwkAlTphgw+yI21LiKOqMcr8nw=="],
 
     "@rocksolidknowledge/authzen-client": ["@rocksolidknowledge/authzen-client@1.0.0", "", {}, "sha512-SxVSQKPCKNLqchYlAte6AgvaFRBLiOlLQFqPTBA1J1HyLoPdPdWPyv4yq1qumFj3bjIeVqFV+86ZqnCZbTLfKA=="],
 
@@ -28,7 +28,7 @@
 
     "fast-uri": ["fast-uri@3.1.9", "", {}, "sha512-hS/0Wt3Ya043oKXs0sIxrMpKQITXhMLIrVAKKXi4gozGC9v7YRWVnXIZzjNPTO02M9BdxLCWqK1yRXgNziVyJQ=="],
 
-    "hono": ["hono@4.13.14", "", {}, "sha512-yhRLQ21U6qa9Hsu2N7Qcbh8tE+WKEcoErjIo56LeSGiGXGp9sA7UpE86Ui9uexb61KakiGwuHMn2QdV7w6i6kQ=="],
+    "hono": ["hono@4.13.23", "", {}, "sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg=="],
 
     "json-schema-traverse": ["json-schema-traverse@1.0.0", "", {}, "sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug=="],
 

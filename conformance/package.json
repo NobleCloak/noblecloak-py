@@ -6,6 +6,6 @@
   "description": "Pins the @noblecloak/spec artifacts (mock, corpus, fixtures) the Python client is tested against.",
   "packageManager": "bun@1.3.13",
   "dependencies": {
-    "@noblecloak/spec": "0.12.0"
+    "@noblecloak/spec": "0.17.0"
   }
 }

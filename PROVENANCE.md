@@ -15,7 +15,7 @@ copied across and no git history came with it. What was carried over is design, 
 - `tests/test_repo_policy.py` follows `scripts/repo-policy.test.ts` there: the NOTICE holder, SHA-pinned actions with
   a version comment, `persist-credentials: false`, write scopes only where listed, no `secrets` context.
 - `contract.json` has the same shape as that repository's `contract.json`. It pins the published line
-  `contract-v1-rev18`, `@noblecloak/client` 0.13.0, `@noblecloak/spec` 0.12.0, which the `@noblecloak/spec` 0.12.0
+  `contract-v1-rev23`, `@noblecloak/client` 0.20.0, `@noblecloak/spec` 0.17.0, which the `@noblecloak/spec` 0.17.0
   README names as its contract revision.
 - `.github/workflows/ci.yml`, `.github/dependabot.yml`, `.githooks/pre-commit`, `.gitleaks.toml`, `CODEOWNERS`,
   `SECURITY.md` and the DCO rule in `CONTRIBUTING.md` follow the files of the same name there. The pinned action SHAs
